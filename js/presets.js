@@ -9,6 +9,7 @@
   const tube = (d, L, o = {}) => Object.assign({ type: 'tube', d, L, bends: 0, alpha: 0.25, entrance: true }, o);
   const orifice = (d, dt = 0) => ({ type: 'orifice', d, dt });
   const fixed = (C) => ({ type: 'fixed', C });
+  const flange = (size, part, L = 0) => ({ type: 'flange', size, part, L, entrance: true });
   const rect = (a, b, L, o = {}) => Object.assign({ type: 'rect', a, b, L, entrance: true }, o);
 
   const DEFAULTS = {
@@ -28,7 +29,9 @@
     roughLine: [tube(0.025, 1.5, { bends: 2 }), fixed(1)],
     // high vacuum
     hvType: 'tmp', hvS: 0.3, hvPu: 1e-8, hvCross: 5, hvBacking: 10, hvFlange: 0.1,
-    hvLine: [tube(0.1, 0.15)],
+    hvLine: [flange('ISO100', 'nipple', 0.15)],
+    // pump speed curves: 'typ' (typical for the pump type), 'flat' (constant) or 'sheet' (points [[p, S]])
+    roughCurve: 'typ', roughPts: [], hvCurve: 'typ', hvPts: [],
     // structure
     sfB: 4, sfY: 1.5,
   };
@@ -44,6 +47,7 @@
     {
       id: 'book317', group: 'book', name: 'Book §3.17: leak valve, 50 mm pump line',
       state: {
+        roughCurve: 'flat', hvCurve: 'flat',
         shape: 'cyl', D: 0.4, L: 0.4, tw: 0.004, te: 0.02, T: 27,
         comps: [], seals: [], surface: 'none', leak: 1e-4, process: 0,
         target: 1e-2, tEval: 2 * H,
@@ -55,6 +59,7 @@
     {
       id: 'ex48', group: 'book', name: 'Exercise 4-8: vessel with two silicone-sealed doors',
       state: {
+        roughCurve: 'flat', hvCurve: 'flat',
         shape: 'cyl', D: 1, L: 2, T: 25, tw: 0.008, te: 0.03, stiff: 0,
         surface: 'none', comps: [],
         seals: [{ mat: 'silicone', D: 1, d: 0.008, n: 2, dbl: false, pint: 100 }],
@@ -81,7 +86,7 @@
         comps: [{ mat: 'cu', area: 0.05 }, { mat: 'alumina', area: 0.01 }],
         seals: [], leak: 1e-11, target: 1e-8, tEval: 48 * H,
         roughType: 'tmpst', roughS: 250 / H, roughPu: 1e-6, roughLine: [tube(0.063, 0.5, { bends: 1 })],
-        hvType: 'ion', hvS: 0.3, hvPu: 1e-9, hvCross: 1e-3, hvBacking: 0, hvFlange: 0.15, hvLine: [tube(0.1, 0.2)],
+        hvType: 'ion', hvS: 0.4, hvPu: 1e-9, hvCross: 1e-3, hvBacking: 0, hvFlange: 0.15, hvLine: [flange('CF100', 'nipple', 0.2)],
       },
     },
     {

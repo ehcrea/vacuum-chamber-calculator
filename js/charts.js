@@ -128,7 +128,81 @@
     return svg + '</g></svg>';
   }
 
-  const Charts = { pumpDown, legend, rateOfRise };
+  /**
+   * Pumping speed against pressure (log–log): the pump speed at its inlet on the speed
+   * curve, S(p)·(1 − p_u/p), and the effective speed at the chamber through the line, Q/p.
+   */
+  function speedCurves(r, s, o) {
+    const U = root.Units, t = o.t, P = o.P;
+    const W = 720, Hh = 280, ml = 64, mr = 18, mt = 14, mb = 40;
+    const pw = W - ml - mr, ph = Hh - mt - mb;
+    const pumps = r.pumps, g = r.g;
+    const series = [];
+    const sample = (phase, pump, lo, hi) => {
+      const pts = [];
+      for (let e = Math.log10(hi); e >= Math.log10(lo) - 1e-9; e -= 0.05) {
+        const p = Math.pow(10, e);
+        const f = P.pumpFlow(s, g, pumps, phase, p);
+        const pmp = phase === 'hv' ? pumps.hv : pumps.booster && p < pumps.booster.on ? pumps.booster : pumps.rough;
+        const Sp = P.speedAt(pmp, p) * Math.max(0, 1 - pmp.pu / p);
+        pts.push([p, Sp, Math.max(f.Q, 0) / p]);
+      }
+      return pts;
+    };
+    const pHi = Math.max(s.p0, 1e3);
+    const roughLo = Math.max(pumps.rough.pu * 1.15, pumps.booster ? pumps.booster.pu * 1.15 : 0);
+    series.push({ cls: 'rough', pts: sample('rough', pumps.rough, Math.min(roughLo, pHi / 10), pHi) });
+    if (pumps.hv) {
+      const top = Math.max(s.hvCross * 10, Math.min(100, (r.hvType.range ? r.hvType.range[0] : 1) * 10));
+      series.push({ cls: 'hv', pts: sample('hv', pumps.hv, pumps.hv.pu * 1.15, Math.min(top, pHi)) });
+    }
+    const all = series.flatMap((x) => x.pts);
+    const ps = all.map((q) => q[0]);
+    const Ss = all.flatMap((q) => [q[1], q[2]]).filter((v) => v > 0).map((v) => U.toDisplay('speed', v));
+    if (!Ss.length) return '';
+    const xLo = Math.floor(Math.log10(Math.min(...ps.map((p) => U.toDisplay('pressure', p))))), xHi = Math.ceil(Math.log10(Math.max(...ps.map((p) => U.toDisplay('pressure', p)))));
+    let yHi = Math.ceil(Math.log10(Math.max(...Ss)) + 0.05);
+    let yLo = Math.max(Math.floor(Math.log10(Math.min(...Ss))), yHi - 5);
+    if (yHi - yLo < 2) yLo = yHi - 2;
+    const X = (p) => ml + (Math.log10(U.toDisplay('pressure', p)) - xLo) / (xHi - xLo) * pw;
+    const Y = (S) => mt + (yHi - Math.log10(Math.max(U.toDisplay('speed', S), Math.pow(10, yLo - 1)))) / (yHi - yLo) * ph;
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Pumping speed against pressure'))}">`;
+    for (let e = yLo; e <= yHi; e++) {
+      const y = mt + (yHi - e) / (yHi - yLo) * ph;
+      svg += `<line class="grid" x1="${ml}" x2="${ml + pw}" y1="${y}" y2="${y}"/><text class="tick" x="${ml - 6}" y="${y + 4}" text-anchor="end">${pow10(e)}</text>`;
+    }
+    const xs = xHi - xLo > 10 ? 2 : 1;
+    for (let e = xLo; e <= xHi; e++) {
+      const x = ml + (e - xLo) / (xHi - xLo) * pw;
+      svg += `<line class="grid" x1="${x}" x2="${x}" y1="${mt}" y2="${mt + ph}"/>`;
+      if ((e - xLo) % xs === 0) svg += `<text class="tick" x="${x}" y="${mt + ph + 15}" text-anchor="middle">${pow10(e)}</text>`;
+    }
+    svg += `<rect class="frame" x="${ml}" y="${mt}" width="${pw}" height="${ph}"/>`;
+    svg += `<text class="axis-title" x="${ml + pw / 2}" y="${Hh - 4}" text-anchor="middle">${esc(t('Pressure'))} [${esc(U.label('pressure'))}]</text>`;
+    svg += `<text class="axis-title" transform="translate(14 ${mt + ph / 2}) rotate(-90)" text-anchor="middle">${esc(t('Pumping speed'))} [${esc(U.label('speed'))}]</text>`;
+    const vline = (p, cls, label) => {
+      const x = X(p);
+      if (x < ml || x > ml + pw) return '';
+      return `<line class="${cls}" x1="${x}" x2="${x}" y1="${mt}" y2="${mt + ph}"/><text class="mark-text" x="${x + 4}" y="${mt + 12}">${esc(label)}</text>`;
+    };
+    svg += vline(s.target, 'target-v', t('Target'));
+    if (pumps.hv) svg += vline(s.hvCross, 'eval', t('Crossover'));
+    svg += `<clipPath id="spd-clip"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath><g clip-path="url(#spd-clip)">`;
+    for (const se of series) {
+      const line = (k) => se.pts.filter((q) => q[k] > 0).map((q) => X(q[0]).toFixed(1) + ',' + Y(q[k]).toFixed(1)).join(' ');
+      svg += `<polyline class="curve ${se.cls}" points="${line(1)}"/><polyline class="curve ${se.cls} seff" points="${line(2)}"/>`;
+    }
+    return svg + '</g></svg>';
+  }
+
+  function speedLegend(r, t) {
+    let h = `<span class="lk"><i class="k-rough"></i>${esc(t('Roughing'))}</span>`;
+    if (r.pumps.hv) h += `<span class="lk"><i class="k-hv"></i>${esc(t('High vacuum'))}</span>`;
+    h += `<span class="lk"><i class="k-seff"></i>${esc(t('At the chamber'))}</span>`;
+    return h;
+  }
+
+  const Charts = { pumpDown, legend, rateOfRise, speedCurves, speedLegend };
   if (typeof module !== 'undefined' && module.exports) module.exports = Charts;
   else root.Charts = Charts;
 })(typeof window !== 'undefined' ? window : globalThis);

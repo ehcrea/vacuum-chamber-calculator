@@ -96,33 +96,84 @@
    * speed: typical range (roughing [m³/h], high vacuum [L/s]); pu: ultimate pressure [Pa];
    * range: working range [Pa] (upper, lower); cross: default crossover pressure [Pa];
    * backing: maximum backing pressure [Pa] (transfer pumps that need a backing pump).
+   * curve: typical speed curve, [inlet pressure Pa, S/S_nominal] pairs, interpolated in log p.
+   *   Not from the book: generic shapes read from manufacturers' data sheets (rotary-vane,
+   *   scroll and turbo pumps lose speed at the ends of their range, diffusion pumps overload
+   *   above ≈10⁻¹ Pa, ion pumps peak near 10⁻⁴ Pa). The fall to zero at the ultimate
+   *   pressure is applied separately, S·(1 − p_u/p) (7.8). No curve = constant speed.
    */
   const ROUGH_PUMPS = [
-    { id: 'rv2', name: 'Rotary-vane pump, two-stage', pu: 0.1, speed: [1, 1500], range: [1e5, 5], def: 20 },
-    { id: 'rv1', name: 'Rotary-vane pump, single-stage', pu: 2, speed: [1, 1500], range: [1e5, 50], def: 40 },
-    { id: 'scroll', name: 'Scroll pump', pu: 1, speed: [5, 60], range: [1e5, 5], def: 15 },
-    { id: 'screw', name: 'Screw pump', pu: 1, speed: [100, 2500], range: [1e5, 10], def: 300 },
-    { id: 'claw', name: 'Roots-claw pump', pu: 2, speed: [80, 160], range: [1e5, 10], def: 100 },
-    { id: 'msroots', name: 'Multistage Roots pump', pu: 0.5, speed: [50, 1000], range: [1e5, 5], def: 100 },
-    { id: 'piston', name: 'Piston pump, four-stage', pu: 2, speed: [10, 56], range: [1e5, 50], def: 30 },
-    { id: 'diaphragm', name: 'Diaphragm pump, four-stage', pu: 50, speed: [0.25, 10], range: [1e5, 1000], def: 3 },
-    { id: 'lring', name: 'Liquid ring pump', pu: 3000, speed: [10, 30000], range: [1e5, 5000], def: 100 },
+    { id: 'rv2', name: 'Rotary-vane pump, two-stage', pu: 0.1, speed: [1, 1500], range: [1e5, 5], def: 20 , curve: [[1e5, 0.9], [1e4, 1], [100, 1], [10, 0.9], [1, 0.75]] },
+    { id: 'rv1', name: 'Rotary-vane pump, single-stage', pu: 2, speed: [1, 1500], range: [1e5, 50], def: 40 , curve: [[1e5, 0.9], [1e4, 1], [1000, 1], [100, 0.9], [10, 0.7]] },
+    { id: 'scroll', name: 'Scroll pump', pu: 1, speed: [5, 60], range: [1e5, 5], def: 15 , curve: [[1e5, 1], [1000, 1], [100, 0.9], [10, 0.75], [1, 0.5]] },
+    { id: 'screw', name: 'Screw pump', pu: 1, speed: [100, 2500], range: [1e5, 10], def: 300 , curve: [[1e5, 1], [100, 1], [10, 0.8], [1, 0.5]] },
+    { id: 'claw', name: 'Roots-claw pump', pu: 2, speed: [80, 160], range: [1e5, 10], def: 100 , curve: [[1e5, 1], [1000, 1], [100, 0.8], [10, 0.5]] },
+    { id: 'msroots', name: 'Multistage Roots pump', pu: 0.5, speed: [50, 1000], range: [1e5, 5], def: 100 , curve: [[1e5, 0.9], [1000, 1], [10, 1], [1, 0.8]] },
+    { id: 'piston', name: 'Piston pump, four-stage', pu: 2, speed: [10, 56], range: [1e5, 50], def: 30 , curve: [[1e5, 1], [1000, 1], [100, 0.85]] },
+    { id: 'diaphragm', name: 'Diaphragm pump, four-stage', pu: 50, speed: [0.25, 10], range: [1e5, 1000], def: 3 , curve: [[1e5, 1], [1e4, 0.85], [3000, 0.6]] },
+    { id: 'lring', name: 'Liquid ring pump', pu: 3000, speed: [10, 30000], range: [1e5, 5000], def: 100 , curve: [[1e5, 0.8], [5e4, 1], [1e4, 0.9], [5000, 0.6]] },
     { id: 'tmpst', name: 'Turbo pumping station (TMP + backing pump)', pu: 1e-6, speed: [100, 2000], range: [1e5, 1e-5], def: 250, note: 'Approximation: the station is treated as one pump; used to rough capture pumps' },
     { id: 'custom', name: 'Custom roughing pump', pu: 1, speed: [0.1, 1e5], range: [1e5, 5], def: 20 },
   ];
-  const ROOTS = { name: 'Roots pump (single-stage)', pu: 1e-2, speed: [250, 30000], range: [1e3, 0.1] };
+  const ROOTS = { name: 'Roots pump (single-stage)', pu: 1e-2, speed: [250, 30000], range: [1e3, 0.1], curve: [[1000, 0.6], [300, 0.9], [100, 1], [1, 1], [0.1, 0.7]] };
 
   const HV_PUMPS = [
     { id: 'none', name: 'None (roughing pump only)', capture: false },
-    { id: 'tmp', name: 'Turbomolecular pump', pu: 1e-8, speed: [50, 6000], range: [1, 1e-8], cross: 5, backing: 10, def: 300, capture: false },
-    { id: 'hmp', name: 'Hybrid molecular pump', pu: 1e-8, speed: [30, 4500], range: [1, 1e-8], cross: 50, backing: 100, def: 300, capture: false },
-    { id: 'mdp', name: 'Molecular drag pump', pu: 2e-5, speed: [8, 30], range: [10, 1e-4], cross: 10, backing: 100, def: 20, capture: false },
-    { id: 'diff', name: 'Diffusion pump + LN₂ trap', pu: 1e-8, speed: [50, 50000], range: [0.1, 1e-8], cross: 10, backing: 20, def: 1600, capture: false },
-    { id: 'cryo', name: 'Cryopump', pu: 1e-8, speed: [800, 60000], range: [0.1, 1e-8], cross: 10, def: 1500, capture: true },
-    { id: 'ion', name: 'Sputter-ion pump', pu: 1e-9, speed: [0.5, 500], range: [1e-4, 1e-10], cross: 1e-3, def: 300, capture: true },
+    { id: 'tmp', name: 'Turbomolecular pump', pu: 1e-8, speed: [50, 6000], range: [1, 1e-8], cross: 5, backing: 10, def: 300, capture: false , curve: [[0.1, 1], [1, 0.7], [10, 0.15], [100, 0.02]] },
+    { id: 'hmp', name: 'Hybrid molecular pump', pu: 1e-8, speed: [30, 4500], range: [1, 1e-8], cross: 50, backing: 100, def: 300, capture: false , curve: [[1, 1], [10, 0.5], [100, 0.1]] },
+    { id: 'mdp', name: 'Molecular drag pump', pu: 2e-5, speed: [8, 30], range: [10, 1e-4], cross: 10, backing: 100, def: 20, capture: false , curve: [[10, 1], [100, 0.4]] },
+    { id: 'diff', name: 'Diffusion pump + LN₂ trap', pu: 1e-8, speed: [50, 50000], range: [0.1, 1e-8], cross: 10, backing: 20, def: 1600, capture: false , curve: [[0.01, 1], [0.1, 0.8], [1, 0.2], [10, 0.04]] },
+    { id: 'cryo', name: 'Cryopump', pu: 1e-8, speed: [800, 60000], range: [0.1, 1e-8], cross: 10, def: 1500, capture: true , curve: [[0.1, 1], [1, 0.5], [10, 0.1]] },
+    { id: 'ion', name: 'Sputter-ion pump', pu: 1e-9, speed: [0.5, 500], range: [1e-4, 1e-10], cross: 1e-3, def: 300, capture: true , curve: [[1e-9, 0.55], [1e-7, 0.7], [1e-6, 0.85], [1e-4, 1], [1e-2, 0.6]] },
     { id: 'neg', name: 'Non-evaporable getter (NEG)', pu: 1e-9, speed: [10, 2000], range: [1e-3, 1e-8], cross: 1e-3, def: 400, capture: true },
     { id: 'tsp', name: 'Titanium sublimation pump', pu: 1e-10, speed: [100, 5000], range: [1e-1, 1e-10], cross: 1e-3, def: 1000, capture: true },
     { id: 'custom', name: 'Custom high-vacuum pump', pu: 1e-7, speed: [1, 1e5], range: [1, 1e-8], cross: 5, backing: 10, def: 300, capture: false },
+  ];
+
+  /*
+   * Flange library (not from the book). bore: typical inside diameter of the standard
+   * tube for the flange [m]; check the data sheet of the actual part. Seals: KF and ISO-K/F
+   * use an elastomer O-ring on a centring ring (Viton: up to ≈150 °C); CF (ConFlat) uses a
+   * copper gasket, bakeable to ≈450 °C and suited to UHV.
+   */
+  const FLANGES = [
+    { id: 'KF10', std: 'KF', name: 'KF10', bore: 0.010 },
+    { id: 'KF16', std: 'KF', name: 'KF16', bore: 0.016 },
+    { id: 'KF25', std: 'KF', name: 'KF25', bore: 0.024 },
+    { id: 'KF40', std: 'KF', name: 'KF40', bore: 0.041 },
+    { id: 'KF50', std: 'KF', name: 'KF50', bore: 0.052 },
+    { id: 'ISO63', std: 'ISO', name: 'ISO DN63', bore: 0.070 },
+    { id: 'ISO80', std: 'ISO', name: 'ISO DN80', bore: 0.083 },
+    { id: 'ISO100', std: 'ISO', name: 'ISO DN100', bore: 0.102 },
+    { id: 'ISO160', std: 'ISO', name: 'ISO DN160', bore: 0.153 },
+    { id: 'ISO200', std: 'ISO', name: 'ISO DN200', bore: 0.213 },
+    { id: 'ISO250', std: 'ISO', name: 'ISO DN250', bore: 0.261 },
+    { id: 'ISO320', std: 'ISO', name: 'ISO DN320', bore: 0.318 },
+    { id: 'ISO400', std: 'ISO', name: 'ISO DN400', bore: 0.400 },
+    { id: 'CF16', std: 'CF', name: 'CF DN16 (1.33″)', bore: 0.016 },
+    { id: 'CF40', std: 'CF', name: 'CF DN40 (2.75″)', bore: 0.038 },
+    { id: 'CF63', std: 'CF', name: 'CF DN63 (4.5″)', bore: 0.063 },
+    { id: 'CF100', std: 'CF', name: 'CF DN100 (6″)', bore: 0.100 },
+    { id: 'CF160', std: 'CF', name: 'CF DN160 (8″)', bore: 0.150 },
+    { id: 'CF200', std: 'CF', name: 'CF DN200 (10″)', bore: 0.200 },
+    { id: 'CF250', std: 'CF', name: 'CF DN250 (12″)', bore: 0.250 },
+  ];
+  const FLANGE_STDS = [
+    { id: 'KF', name: 'KF (small flange)', seal: 'Elastomer O-ring', tMax: 150 },
+    { id: 'ISO', name: 'ISO-K / ISO-F', seal: 'Elastomer O-ring', tMax: 150 },
+    { id: 'CF', name: 'CF (ConFlat)', seal: 'Copper gasket', tMax: 450 },
+  ];
+  /*
+   * Flanged parts as tubes of the flange bore d (centre-line lengths, approximations of
+   * catalogue parts): elbow and tee legs d + 25 mm; gate valve face to face 0.3·d + 45 mm;
+   * angle valve: an elbow with a sharp bend (the valve seat narrows the flow further).
+   */
+  const FLANGE_PARTS = [
+    { id: 'nipple', name: 'Straight tube / nipple' },
+    { id: 'elbow', name: '90° elbow' },
+    { id: 'tee', name: 'Tee or cross, straight through' },
+    { id: 'gate', name: 'Gate valve (open)' },
+    { id: 'angle', name: 'Angle valve (open)' },
   ];
 
   // Pressure ranges (figure 5.1). Lower limits [Pa].
@@ -145,7 +196,9 @@
     { id: 'ti', name: 'Titanium grade 2', E: 105e9, nu: 0.37, Rp: 275e6, outg: 'ti' },
   ];
 
-  const Data = { GASES, METAL_SURFACES, OUTGASSING, SEALS, SEAL_GEOMETRY_FACTOR, ROUGH_PUMPS, ROOTS, HV_PUMPS, RANGES, STRUCT };
+  const Data = { GASES, METAL_SURFACES, OUTGASSING, SEALS, SEAL_GEOMETRY_FACTOR, ROUGH_PUMPS, ROOTS, HV_PUMPS, FLANGES, FLANGE_STDS, FLANGE_PARTS, RANGES, STRUCT };
+  Data.flange = (id) => FLANGES.find((f) => f.id === id) || FLANGES[3];
+  Data.flangeStd = (id) => FLANGE_STDS.find((f) => f.id === id) || FLANGE_STDS[0];
   Data.gas = (id) => GASES.find((g) => g.id === id) || GASES[0];
   Data.outg = (id) => OUTGASSING.find((m) => m.id === id) || OUTGASSING[0];
   Data.seal = (id) => SEALS.find((s) => s.id === id) || SEALS[0];

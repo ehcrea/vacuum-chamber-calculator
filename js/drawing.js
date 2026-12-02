@@ -18,8 +18,11 @@
     const n = line.length;
     if (!n) return out;
     const span = (x1 - x0) / n;
-    line.forEach((el, i) => {
+    line.forEach((el0, i) => {
       const cx = x0 + span * (i + 0.5);
+      // flanged parts: valves as valves, the rest as tubes of the flange bore
+      const fp = el0.type === 'flange' && root.Physics ? root.Physics.flangePart(el0) : null;
+      const el = fp ? (el0.part === 'gate' || el0.part === 'angle' ? { type: 'fixed' } : fp.tube) : el0;
       if (el.type === 'fixed') out += `<path class="valve" d="M${cx - 9} ${y - 7}L${cx + 9} ${y + 7}V${y - 7}L${cx - 9} ${y + 7}Z"/>`;
       else if (el.type === 'orifice') out += `<path class="orifice" d="M${cx} ${y - 12}V${y - 4}M${cx} ${y + 4}V${y + 12}"/>`;
       else {

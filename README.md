@@ -13,10 +13,12 @@ A free, browser-based tool for designing a vacuum chamber and its pumping system
   - Seal outgassing, leak rate and process gas.
 - **Conductance** of the pumping lines:
   - Orifices, tubes (Clausing factor), bends, rectangular ducts, annuli and fixed elements.
+  - Flange library: KF, ISO-K/F and CF nipples, elbows, tees, gate and angle valves by flange size. Warnings for O-ring flanges in UHV or above 150 °C bakeout.
   - Molecular, transition and viscous flow.
   - Effective pumping speed at the chamber.
 - **Pump-down simulation** from atmosphere:
   - Roughing pump with optional Roots booster, then crossover to a high-vacuum pump (turbo, diffusion, cryo, ion, …).
+  - Pump speed curves: typical speed-against-pressure shapes per pump type (turbo pumps slowing above 10⁻¹ Pa, ion pumps peaking near 10⁻⁴ Pa, …), a constant speed, or your own data-sheet curve. A chart shows the pump speed and the effective speed at the chamber.
   - Pressure-vs-time chart, time to reach the target and base pressure.
 - **Design checks**: required pumping speed, backing pump size, crossover pressure, choked flow and pump range.
 - **Wall strength**: plate stress and deflection (Roark), shell buckling (Windenburg–Trilling) and the minimum wall thickness.

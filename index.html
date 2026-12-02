@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="css/style.css?v=7">
+  <link rel="stylesheet" href="css/style.css?v=8">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vacuum Chamber Calculator</h1>
-        <p class="subtitle">Gas load · conductance · pump-down · wall check · v1.2</p>
+        <p class="subtitle">Gas load · conductance · pump-down · wall check · v1.3</p>
       </div>
     </div>
     <div class="toolbar">
@@ -186,10 +186,21 @@
           </label>
           <label>Pumping speed <span class="u" data-unit="roughS"></span><input type="number" step="any" min="0" data-key="roughS" data-q="roughS"></label>
           <label>Ultimate pressure <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="roughPu" data-q="pressure"></label>
+          <label><span class="lt">Speed curve <span class="tip" tabindex="0" title="How the pumping speed changes with the inlet pressure. Typical: a generic data-sheet shape for this pump type. From the data sheet: enter your pump's own curve.">ⓘ</span></span>
+            <select data-key="roughCurve">
+              <option value="typ">Typical for this pump type</option>
+              <option value="flat">Constant (nominal speed)</option>
+              <option value="sheet">From the data sheet</option>
+            </select>
+          </label>
           <label class="check"><input type="checkbox" data-key="boosterOn"> Roots booster <span class="tip" tabindex="0" title="A Roots pump in series raises the speed between about 10³ and 10⁻¹ Pa (§4.6).">ⓘ</span></label>
           <label data-show="booster">Roots speed <span class="u" data-unit="roughS"></span><input type="number" step="any" min="0" data-key="boosterS" data-q="roughS"></label>
           <label data-show="booster">Roots switch-on below <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="boosterP" data-q="pressure"></label>
         </div>
+        <label class="pts" data-show="roughSheet"><span class="lt">Speed curve points: pressure <span class="u" data-unit="pressure"></span> and speed <span class="u" data-unit="roughS"></span>, one pair per line</span>
+          <textarea id="rough-pts" spellcheck="false" rows="5"></textarea>
+          <span class="hint">At least two points. The speed is interpolated on a logarithmic pressure scale and stays constant beyond the first and last point; the fall towards the ultimate pressure is still applied.</span>
+        </label>
         <div class="mini-label">Roughing line (chamber → pump) <span class="tip" tabindex="0" title="Tubes, valves and orifices in series between the chamber and the roughing pump.">ⓘ</span></div>
         <div class="rows" id="roughLine"></div>
         <button type="button" class="btn btn-small" data-add-line="roughLine">+ Add element</button>
@@ -203,10 +214,21 @@
           </label>
           <label data-show="hv"><span class="lt">Pumping speed <span class="tip" tabindex="0" title="Inlet pumping speed for the selected gas, from the data sheet.">ⓘ</span></span> <span class="u" data-unit="speed"></span><input type="number" step="any" min="0" data-key="hvS" data-q="speed"></label>
           <label data-show="hv">Ultimate pressure <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvPu" data-q="pressure"></label>
+          <label data-show="hv"><span class="lt">Speed curve <span class="tip" tabindex="0" title="How the pumping speed changes with the inlet pressure. Typical: a generic data-sheet shape for this pump type. From the data sheet: enter your pump's own curve.">ⓘ</span></span>
+            <select data-key="hvCurve">
+              <option value="typ">Typical for this pump type</option>
+              <option value="flat">Constant (nominal speed)</option>
+              <option value="sheet">From the data sheet</option>
+            </select>
+          </label>
           <label data-show="hv"><span class="lt">Crossover pressure <span class="tip" tabindex="0" title="Pressure at which the roughing valve closes and the high-vacuum valve opens.">ⓘ</span></span> <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvCross" data-q="pressure"></label>
           <label data-show="backed"><span class="lt">Max. backing pressure <span class="tip" tabindex="0" title="Highest fore-vacuum pressure at the pump outlet: about 10 Pa for turbo pumps, the critical backing pressure (≈20 Pa) for diffusion pumps.">ⓘ</span></span> <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvBacking" data-q="pressure"></label>
           <label data-show="hv"><span class="lt">Inlet flange diameter <span class="tip" tabindex="0" title="The molecular conductance of the inlet opening limits the speed that any pump on this flange can have (exercise 4-5).">ⓘ</span></span> <span class="u" data-unit="length"></span><input type="number" step="any" min="0" data-key="hvFlange" data-q="length"></label>
         </div>
+        <label class="pts" data-show="hvSheet"><span class="lt">Speed curve points: pressure <span class="u" data-unit="pressure"></span> and speed <span class="u" data-unit="speed"></span>, one pair per line</span>
+          <textarea id="hv-pts" spellcheck="false" rows="5"></textarea>
+          <span class="hint">At least two points. The speed is interpolated on a logarithmic pressure scale and stays constant beyond the first and last point; the fall towards the ultimate pressure is still applied.</span>
+        </label>
         <div data-show="hv">
           <div class="mini-label">High-vacuum line (chamber → pump) <span class="tip" tabindex="0" title="Ports, valves, baffles and traps in series between the chamber and the high-vacuum pump.">ⓘ</span></div>
           <div class="rows" id="hvLine"></div>
@@ -265,6 +287,11 @@
       </div>
 
       <div class="card">
+        <div class="card-head"><h2>Pumping speed against pressure</h2><span class="legend-key" id="speed-legend"></span></div>
+        <div class="drawing chart" id="speed-chart"></div>
+        <p class="card-note" id="speed-note"></p>
+      </div>
+      <div class="card">
         <div class="card-head"><h2>Pump selection</h2></div>
         <p class="card-note">Pump types whose working range covers the target pressure (chapter 4 tables). The working range ends 5 to 10 times above the ultimate pressure.</p>
         <div class="table-wrap" id="pump-table"></div>
@@ -301,8 +328,9 @@
 <li><b>Gas loads.</b> Metals: q = q₁ₕ·(1 h/t) with 10⁻⁶, 10⁻⁵ or 10⁻⁴ Pa·m³/(s·m²) at 1 h (figure 10.1, table 10.1); polymers and ceramics per figure 10.2 (≈1/t^0.6–0.85); after bakeout the values of appendix D. Permeation through O-rings Q = P(T)·Δp·F·πD with the Arrhenius fit of figure 10.3 and a seal geometry factor F = 2, which reproduces the Viton example of §4.11.1 and exercise 4-8. A double O-ring with pumped interspace sees only the interspace pressure (§9.2.1).</li>
 <li><b>Pump-down.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), integrated with exponential steps (7.4, 7.7); pump speed falls as S₀·(1 − p_u/p) (7.8), the throughput is limited by choked flow through the narrowest section of the line, an optional Roots pump takes over below its switch-on pressure, and the high-vacuum pump at the crossover pressure. The 1/t outgassing law is extrapolated beyond its tens of hours of validity with a warning.</li>
 <li><b>Pumps.</b> Ultimate pressures, working ranges and typical speeds from the tables of chapter 4; the working range ends 5 to 10 times above the ultimate pressure. Backing pump: S_b ≥ Q_max/p_b,max (exercises 4-3, 4-6).</li>
+<li><b>Speed curves and flanges (not in the book).</b> By default each pump follows a typical speed curve for its type, generic shapes from manufacturers' data sheets: turbo pumps lose speed above about 10⁻¹ Pa, diffusion pumps overload above about 10⁻¹ Pa, ion pumps are fastest near 10⁻⁴ Pa. You can choose a constant speed or enter the curve from your pump's data sheet. Flanged parts (KF, ISO-K/F, CF) are calculated as tubes of the typical bore of the flange: elbow and tee legs d + 25 mm, gate valves 0.3·d + 45 mm face to face, angle valves as an elbow with a sharp bend. Check the bore and lengths of the actual parts.</li>
 <li><b>Wall strength (not in the book).</b> Cylinders: Windenburg–Trilling elastic buckling with the long-cylinder limit 2E/(1−ν²)·(t/D)³; spheres: 0.25·E·(t/Rₒ)², a lower bound that, with the default safety factor 4, equals the elastic allowable pressure of ASME VIII-1 UG-28(d); flat plates under 1 atm: Roark's formulas for clamped or simply supported rectangular and circular plates. Ports, flanges, welds and stiffeners need a separate check to the applicable pressure-vessel code.</li>
-<li><b>Not included.</b> Gas mixtures and partial pressures, pump speed curves from data sheets, compression ratio of turbo pumps, desorption peaks during bakeout, diffusion-limited outgassing, virtual leaks, conductance of complex geometries (use a fixed conductance element), thermal transpiration.</li>
+<li><b>Not included.</b> Gas mixtures and partial pressures, compression ratio of turbo pumps, desorption peaks during bakeout, diffusion-limited outgassing, virtual leaks, conductance of complex geometries (use a fixed conductance element), thermal transpiration.</li>
 <li><b>Verification against other sources.</b> Besides the book examples, the tests compare the calculator with standard handbook values for air at 20 °C (orifice 11.6 L/s per cm², long tube 12.1·d³/l, Poiseuille 135·d⁴·p̄/l, choked orifice ≈ 20 L/s per cm²; d and l in cm, p̄ in mbar): all agree within 1 %. Cylinder buckling agrees within 5 % with the von Mises formula of EN 13445-3. Known deviation: the book's short-tube factor 4d/(4d + 3l) is up to about 11 % higher than the exact Clausing values, so short-tube conductances are slightly optimistic.</li>
 </ul><!--/i18n:notes--></div>
       </details>
@@ -318,7 +346,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Close" aria-label="Close">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuum Chamber Calculator</h2><p>Version 1.2 · by E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuum Chamber Calculator</h2><p>Version 1.3 · by E. Tozlu</p></div></div>
 <p>A free, browser-based tool for designing a vacuum chamber and its pumping system. It adds up the gas load from outgassing, permeation through seals and leaks, calculates the conductance of the pumping lines and the effective pumping speed, simulates the pump-down from atmosphere and checks the walls against collapse. All calculations run in your browser.</p>
 <p>The formulas, material data and worked examples come from the textbook <i>Vacuum Science and Technology</i> by Bart Suurmeijer, Theo Mulder and Jan Verhoeven; equation numbers in the step-by-step calculation refer to it. The wall check uses Roark's plate formulas and the Windenburg–Trilling buckling formula. Not affiliated with or endorsed by the authors or publisher.</p>
 <p>Made by E. Tozlu. More engineering tools and projects at <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -426,16 +454,16 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="js/units.js?v=7"></script>
-  <script src="js/i18n.js?v=7"></script>
-  <script src="js/data.js?v=7"></script>
-  <script src="js/physics.js?v=7"></script>
-  <script src="js/presets.js?v=7"></script>
-  <script src="js/steps.js?v=7"></script>
-  <script src="js/drawing.js?v=7"></script>
-  <script src="js/ror.js?v=7"></script>
-  <script src="js/charts.js?v=7"></script>
-  <script src="js/report.js?v=7"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="js/units.js?v=8"></script>
+  <script src="js/i18n.js?v=8"></script>
+  <script src="js/data.js?v=8"></script>
+  <script src="js/physics.js?v=8"></script>
+  <script src="js/presets.js?v=8"></script>
+  <script src="js/steps.js?v=8"></script>
+  <script src="js/drawing.js?v=8"></script>
+  <script src="js/ror.js?v=8"></script>
+  <script src="js/charts.js?v=8"></script>
+  <script src="js/report.js?v=8"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

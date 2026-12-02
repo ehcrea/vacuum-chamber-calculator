@@ -61,7 +61,7 @@
     const line = r.pumps.hv ? s.hvLine : s.roughLine;
     const lc = P.lineC(line, g, Math.max(s.target, 1e-12));
     for (const q of lc.parts) {
-      const el = q.el;
+      const el = q.flange ? q.flange.tube : q.el; // flanged parts are tubes of the flange bore
       let formula = '';
       if (el.type === 'tube') formula = el.entrance !== false ? `C = A·√(RT/2πM)·K, K = 4d/(4d + 3l) = ${fNum(q.K, 3)}` : 'C = (1/6)·√(2πRT/M)·d³/l';
       else if (el.type === 'orifice') formula = el.dt > el.d ? 'C = A·√(RT/2πM)·Aₜ/(Aₜ − A)' : 'C = A·√(RT/2πM)';
@@ -69,7 +69,7 @@
       else if (el.type === 'annulus') formula = '1/C = 1/(A·√(RT/2πM)) + B·l/(0.85·√(2πRT/M)·A²)';
       else formula = 'C = C_air·√(T·M_air/(293 K·M))';
       if (el.type === 'tube' && el.bends) formula += `; l_eff = l + n·α·d = ${f.fL(q.leff)}`;
-      rows4.push({ label: (root.App && root.App.elementName) ? root.App.elementName(el) : el.type, formula, value: fS(q.C), eq: q.eq + (el.type === 'tube' && el.bends ? ', 3.118' : '') });
+      rows4.push({ label: (root.App && root.App.elementName) ? root.App.elementName(q.el) : q.el.type, formula, value: fS(q.C), eq: q.eq + (el.type === 'tube' && el.bends ? ', 3.118' : '') });
     }
     rows4.push({ label: t('Line in series'), formula: '1/C = Σ 1/Cᵢ', value: fS(lc.C), eq: '3.73' });
     rows4.push({ label: t('Effective pumping speed'), formula: 'S_eff = S·C/(S + C)', value: `S = ${fS(r.pumpMain.S)} → S_eff = ${fS(r.SeffMain)}`, eq: '3.126, 3.127' });

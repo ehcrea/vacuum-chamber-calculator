@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=7">
+  <link rel="stylesheet" href="../css/style.css?v=8">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Calculadora de cámaras de vacío</h1>
-        <p class="subtitle">Carga de gas · conductancia · evacuación · comprobación de pared · v1.2</p>
+        <p class="subtitle">Carga de gas · conductancia · evacuación · comprobación de pared · v1.3</p>
       </div>
     </div>
     <div class="toolbar">
@@ -186,10 +186,21 @@
           </label>
           <label>Velocidad de bombeo <span class="u" data-unit="roughS"></span><input type="number" step="any" min="0" data-key="roughS" data-q="roughS"></label>
           <label>Presión última <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="roughPu" data-q="pressure"></label>
+          <label><span class="lt">Curva de velocidad <span class="tip" tabindex="0" title="Cómo cambia la velocidad de bombeo con la presión de entrada. Típica: una forma genérica de hoja de datos para este tipo de bomba. De la hoja de datos: introduzca la curva de su propia bomba.">ⓘ</span></span>
+            <select data-key="roughCurve">
+              <option value="typ">Típica de este tipo de bomba</option>
+              <option value="flat">Constante (velocidad nominal)</option>
+              <option value="sheet">De la hoja de datos</option>
+            </select>
+          </label>
           <label class="check"><input type="checkbox" data-key="boosterOn"> Bomba Roots de refuerzo <span class="tip" tabindex="0" title="Una bomba Roots en serie aumenta la velocidad entre unos 10³ y 10⁻¹ Pa (§4.6).">ⓘ</span></label>
           <label data-show="booster">Velocidad Roots <span class="u" data-unit="roughS"></span><input type="number" step="any" min="0" data-key="boosterS" data-q="roughS"></label>
           <label data-show="booster">Arranque Roots por debajo de <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="boosterP" data-q="pressure"></label>
         </div>
+        <label class="pts" data-show="roughSheet"><span class="lt">Puntos de la curva de velocidad: presión <span class="u" data-unit="pressure"></span> y velocidad <span class="u" data-unit="roughS"></span>, un par por línea</span>
+          <textarea id="rough-pts" spellcheck="false" rows="5"></textarea>
+          <span class="hint">Al menos dos puntos. La velocidad se interpola en una escala logarítmica de presión y se mantiene constante más allá del primer y último punto; la caída hacia la presión última se sigue aplicando.</span>
+        </label>
         <div class="mini-label">Línea de prevacío (cámara → bomba) <span class="tip" tabindex="0" title="Tubos, válvulas y orificios en serie entre la cámara y la bomba primaria.">ⓘ</span></div>
         <div class="rows" id="roughLine"></div>
         <button type="button" class="btn btn-small" data-add-line="roughLine">+ Añadir elemento</button>
@@ -203,10 +214,21 @@
           </label>
           <label data-show="hv"><span class="lt">Velocidad de bombeo <span class="tip" tabindex="0" title="Velocidad de bombeo en la entrada para el gas elegido, según la hoja de datos.">ⓘ</span></span> <span class="u" data-unit="speed"></span><input type="number" step="any" min="0" data-key="hvS" data-q="speed"></label>
           <label data-show="hv">Presión última <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvPu" data-q="pressure"></label>
+          <label data-show="hv"><span class="lt">Curva de velocidad <span class="tip" tabindex="0" title="Cómo cambia la velocidad de bombeo con la presión de entrada. Típica: una forma genérica de hoja de datos para este tipo de bomba. De la hoja de datos: introduzca la curva de su propia bomba.">ⓘ</span></span>
+            <select data-key="hvCurve">
+              <option value="typ">Típica de este tipo de bomba</option>
+              <option value="flat">Constante (velocidad nominal)</option>
+              <option value="sheet">De la hoja de datos</option>
+            </select>
+          </label>
           <label data-show="hv"><span class="lt">Presión de transferencia <span class="tip" tabindex="0" title="Presión a la que se cierra la válvula de prevacío y se abre la de alto vacío.">ⓘ</span></span> <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvCross" data-q="pressure"></label>
           <label data-show="backed"><span class="lt">Presión de apoyo máx. <span class="tip" tabindex="0" title="Máxima presión de prevacío en la salida de la bomba: unos 10 Pa en turbobombas, la presión crítica (≈20 Pa) en bombas de difusión.">ⓘ</span></span> <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvBacking" data-q="pressure"></label>
           <label data-show="hv"><span class="lt">Diámetro de la brida de entrada <span class="tip" tabindex="0" title="La conductancia molecular de la abertura de entrada limita la velocidad de cualquier bomba en esta brida (ejercicio 4-5).">ⓘ</span></span> <span class="u" data-unit="length"></span><input type="number" step="any" min="0" data-key="hvFlange" data-q="length"></label>
         </div>
+        <label class="pts" data-show="hvSheet"><span class="lt">Puntos de la curva de velocidad: presión <span class="u" data-unit="pressure"></span> y velocidad <span class="u" data-unit="speed"></span>, un par por línea</span>
+          <textarea id="hv-pts" spellcheck="false" rows="5"></textarea>
+          <span class="hint">Al menos dos puntos. La velocidad se interpola en una escala logarítmica de presión y se mantiene constante más allá del primer y último punto; la caída hacia la presión última se sigue aplicando.</span>
+        </label>
         <div data-show="hv">
           <div class="mini-label">Línea de alto vacío (cámara → bomba) <span class="tip" tabindex="0" title="Puertos, válvulas, deflectores y trampas en serie entre la cámara y la bomba de alto vacío.">ⓘ</span></div>
           <div class="rows" id="hvLine"></div>
@@ -265,6 +287,11 @@
       </div>
 
       <div class="card">
+        <div class="card-head"><h2>Velocidad de bombeo frente a presión</h2><span class="legend-key" id="speed-legend"></span></div>
+        <div class="drawing chart" id="speed-chart"></div>
+        <p class="card-note" id="speed-note"></p>
+      </div>
+      <div class="card">
         <div class="card-head"><h2>Selección de bombas</h2></div>
         <p class="card-note">Tipos de bomba cuyo rango de trabajo cubre la presión objetivo (tablas del capítulo 4). El rango de trabajo termina de 5 a 10 veces por encima de la presión última.</p>
         <div class="table-wrap" id="pump-table"></div>
@@ -301,8 +328,9 @@
 <li><b>Cargas de gas.</b> Metales: q = q₁ₕ·(1 h/t) con 10⁻⁶, 10⁻⁵ o 10⁻⁴ Pa·m³/(s·m²) a 1 h (figura 10.1, tabla 10.1); polímeros y cerámicas según la figura 10.2 (≈1/t^0,6–0,85); tras el horneado, los valores del apéndice D. Permeación por juntas tóricas Q = P(T)·Δp·F·πD con el ajuste de Arrhenius de la figura 10.3 y un factor geométrico F = 2, que reproduce el ejemplo de Viton de §4.11.1 y el ejercicio 4-8. Una junta doble con espacio intermedio bombeado solo ve la presión intermedia (§9.2.1).</li>
 <li><b>Evacuación.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), integrada con pasos exponenciales (7.4, 7.7); la velocidad cae como S₀·(1 − p_u/p) (7.8), el caudal se limita por el flujo bloqueado en la sección más estrecha de la línea, una bomba Roots opcional entra por debajo de su presión de arranque y la bomba de alto vacío a la presión de transferencia. La ley 1/t se extrapola con un aviso más allá de su validez de unas decenas de horas.</li>
 <li><b>Bombas.</b> Presiones últimas, rangos de trabajo y velocidades típicas de las tablas del capítulo 4; el rango de trabajo termina de 5 a 10 veces por encima de la presión última. Bomba primaria: S_b ≥ Q_max/p_b,max (ejercicios 4-3, 4-6).</li>
+<li><b>Curvas de velocidad y bridas (no del libro).</b> Por defecto cada bomba sigue una curva típica de su tipo, formas genéricas de las hojas de datos de los fabricantes: las turbobombas pierden velocidad por encima de unos 10⁻¹ Pa, las bombas de difusión se sobrecargan por encima de unos 10⁻¹ Pa y las bombas iónicas son más rápidas hacia 10⁻⁴ Pa. Puede elegir una velocidad constante o introducir la curva de la hoja de datos de su bomba. Las piezas con brida (KF, ISO-K/F, CF) se calculan como tubos del diámetro interior típico de la brida: brazos de codos y tes d + 25 mm, válvulas de compuerta 0,3·d + 45 mm entre caras, válvulas de ángulo como un codo con un giro brusco. Compruebe el diámetro interior y las longitudes de las piezas reales.</li>
 <li><b>Resistencia de la pared (no está en el libro).</b> Cilindros: pandeo elástico de Windenburg–Trilling con el límite de cilindro largo 2E/(1−ν²)·(t/D)³; esferas: 0,25·E·(t/Rₒ)², un límite inferior que, con el factor de seguridad por defecto 4, equivale a la presión admisible elástica de ASME VIII-1 UG-28(d); placas planas bajo 1 atm: fórmulas de Roark para placas rectangulares y circulares empotradas o simplemente apoyadas. Puertos, bridas, soldaduras y rigidizadores requieren una comprobación aparte según la norma de recipientes a presión aplicable.</li>
-<li><b>No incluido.</b> Mezclas de gases y presiones parciales, curvas de velocidad de hojas de datos, relación de compresión de turbobombas, picos de desorción durante el horneado, desgasificación limitada por difusión, fugas virtuales, conductancia de geometrías complejas (use un elemento de conductancia fija), transpiración térmica.</li>
+<li><b>No incluido.</b> Mezclas de gases y presiones parciales, relación de compresión de turbobombas, picos de desorción durante el horneado, desgasificación limitada por difusión, fugas virtuales, conductancia de geometrías complejas (use un elemento de conductancia fija), transpiración térmica.</li>
 <li><b>Verificación con otras fuentes.</b> Además de los ejemplos del libro, las pruebas comparan la calculadora con valores estándar de manuales para aire a 20 °C (orificio 11,6 L/s por cm², tubo largo 12,1·d³/l, Poiseuille 135·d⁴·p̄/l, orificio estrangulado ≈ 20 L/s por cm²; d y l en cm, p̄ en mbar): todos coinciden dentro del 1 %. El pandeo de cilindros coincide dentro del 5 % con la fórmula de von Mises de la EN 13445-3. Desviación conocida: el factor de tubo corto 4d/(4d + 3l) del libro es hasta un 11 % mayor que los valores exactos de Clausing, por lo que las conductancias de tubos cortos son algo optimistas.</li>
 </ul><!--/i18n:notes--></div>
       </details>
@@ -318,7 +346,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Cerrar" aria-label="Cerrar">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Calculadora de cámaras de vacío</h2><p>Versión 1.2 · de E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Calculadora de cámaras de vacío</h2><p>Versión 1.3 · de E. Tozlu</p></div></div>
 <p>Una herramienta gratuita en el navegador para diseñar una cámara de vacío y su sistema de bombeo. Suma la carga de gas por desgasificación, permeación a través de juntas y fugas, calcula la conductancia de las líneas de bombeo y la velocidad de bombeo efectiva, simula la evacuación desde la atmósfera y comprueba las paredes frente al colapso. Todos los cálculos se hacen en su navegador.</p>
 <p>Las fórmulas, los datos de materiales y los ejemplos resueltos proceden del libro de texto <i>Vacuum Science and Technology</i> de Bart Suurmeijer, Theo Mulder y Jan Verhoeven; los números de ecuación del cálculo paso a paso remiten a él. La comprobación de paredes usa las fórmulas de placas de Roark y la fórmula de pandeo de Windenburg–Trilling. Sin relación ni respaldo de los autores ni de la editorial.</p>
 <p>Creado por E. Tozlu. Más herramientas y proyectos de ingeniería en <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -426,16 +454,16 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=7"></script>
-  <script src="../js/i18n.js?v=7"></script>
-  <script src="../js/data.js?v=7"></script>
-  <script src="../js/physics.js?v=7"></script>
-  <script src="../js/presets.js?v=7"></script>
-  <script src="../js/steps.js?v=7"></script>
-  <script src="../js/drawing.js?v=7"></script>
-  <script src="../js/ror.js?v=7"></script>
-  <script src="../js/charts.js?v=7"></script>
-  <script src="../js/report.js?v=7"></script>
-  <script src="../js/app.js?v=7"></script>
+  <script src="../js/units.js?v=8"></script>
+  <script src="../js/i18n.js?v=8"></script>
+  <script src="../js/data.js?v=8"></script>
+  <script src="../js/physics.js?v=8"></script>
+  <script src="../js/presets.js?v=8"></script>
+  <script src="../js/steps.js?v=8"></script>
+  <script src="../js/drawing.js?v=8"></script>
+  <script src="../js/ror.js?v=8"></script>
+  <script src="../js/charts.js?v=8"></script>
+  <script src="../js/report.js?v=8"></script>
+  <script src="../js/app.js?v=8"></script>
 </body>
 </html>

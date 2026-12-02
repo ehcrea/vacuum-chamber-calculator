@@ -137,6 +137,38 @@ for (const p of Pr.PRESETS) {
   truthy(`preset ${p.id}: in a menu group, no design errors`, Pr.GROUPS.some((g) => g.id === p.group) && r.ok);
 }
 
+// Flange library: parts are tubes of the flange bore
+{
+  const g = P.gasProps('air', 293.15);
+  const fl = P.elementC({ type: 'flange', size: 'KF40', part: 'nipple', L: 0.2, entrance: true }, g, 1e-3);
+  const tb = P.elementC({ type: 'tube', d: Data.flange('KF40').bore, L: 0.2, bends: 0, alpha: 0.5, entrance: true }, g, 1e-3);
+  check('flange: KF40 nipple = tube of its bore', fl.Cmol, tb.Cmol, 1e-9);
+  const elbow = P.elementC({ type: 'flange', size: 'KF40', part: 'elbow' }, g, 1e-3).Cmol;
+  const tee = P.elementC({ type: 'flange', size: 'KF40', part: 'tee' }, g, 1e-3).Cmol;
+  const angle = P.elementC({ type: 'flange', size: 'KF40', part: 'angle' }, g, 1e-3).Cmol;
+  const gate = P.elementC({ type: 'flange', size: 'KF40', part: 'gate' }, g, 1e-3).Cmol;
+  truthy('flange: gate valve > tee > elbow > angle valve (molecular)', gate > tee && tee > elbow && elbow > angle);
+  // ISO DN100 gate valve, air 20 °C: about 0.8 of the 102 mm orifice (11.6 L/s per cm²)
+  const iso = P.elementC({ type: 'flange', size: 'ISO100', part: 'gate' }, g, 1e-3).Cmol;
+  truthy(`flange: ISO DN100 gate valve ${Math.round(iso * 1000)} L/s, 60–90 % of its orifice`, iso > 0.6 * 116 * Math.PI * 0.051 ** 2 && iso < 0.9 * 116 * Math.PI * 0.051 ** 2);
+}
+
+// Pump speed curves
+{
+  const s = Object.assign(Pr.clone(Pr.DEFAULTS), { hvType: 'tmp', hvS: 0.3 });
+  const typ = P.pumpSet(s).hv;
+  check('speed curve: turbo full speed at 10⁻² Pa', P.speedAt(typ, 1e-2), 0.3, 1e-9);
+  check('speed curve: turbo 15 % at 10 Pa', P.speedAt(typ, 10), 0.045, 1e-6);
+  truthy('speed curve: log interpolation between points', P.speedAt(typ, Math.sqrt(10)) < 0.3 * 0.7 && P.speedAt(typ, Math.sqrt(10)) > 0.3 * 0.15);
+  const flat = P.pumpSet(Object.assign({}, s, { hvCurve: 'flat' })).hv;
+  check('speed curve: constant when switched off', P.speedAt(flat, 10), 0.3, 1e-9);
+  const sheet = P.pumpSet(Object.assign({}, s, { hvCurve: 'sheet', hvPts: [[1, 0.2], [1e-3, 0.25]] })).hv;
+  check('speed curve: data-sheet points, absolute', P.speedAt(sheet, 1e-3), 0.25, 1e-9);
+  check('speed curve: constant beyond the last point', P.speedAt(sheet, 100), 0.2, 1e-9);
+  const tSlow = P.analyze(s).pd.tCross, tFast = P.analyze(Object.assign({}, s, { roughCurve: 'flat', hvCurve: 'flat' })).pd.tCross;
+  truthy(`speed curve: roughing to crossover takes longer on the curve (${Math.round(tSlow)} s vs ${Math.round(tFast)} s)`, tSlow > tFast);
+}
+
 // Rate-of-rise test
 {
   const R = require(path.join(__dirname, '../js/ror.js'));
@@ -182,6 +214,8 @@ try {
     for (const m of src.matchAll(/add\('\w+', '((?:[^'\\]|\\.)*)'/g)) keys.add(m[1]);
   }
   for (const list of [Data.GASES, Data.OUTGASSING, Data.SEALS, Data.ROUGH_PUMPS, Data.HV_PUMPS, Data.STRUCT, Data.RANGES, Pr.PRESETS, Pr.GROUPS]) for (const x of list) { keys.add(x.name); if (x.note) keys.add(x.note); }
+  for (const x of Data.FLANGE_STDS) { keys.add(x.name); keys.add(x.seal); }
+  for (const x of Data.FLANGE_PARTS) keys.add(x.name);
   const notDict = [...keys].filter((k) => !I.has(k));
   truthy(`i18n: all ${keys.size} source strings in the dictionary (${notDict.length} missing)`, notDict.length === 0);
   if (notDict.length) console.log(notDict);

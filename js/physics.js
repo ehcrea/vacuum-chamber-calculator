@@ -118,6 +118,11 @@
           : Math.PI * Math.pow(du, 4) * pbar / (128 * g.eta * Math.max(L, 1e-9));
         return { C: Cmol + Clam, Cmol, Cvisc: Clam, Amin: A, eq: '3.105 + 3.116' };
       }
+      case 'flange': {
+        // flanged catalogue part: a tube of the flange bore (data.js, FLANGE_PARTS)
+        const f = flangePart(el);
+        return Object.assign(elementC(f.tube, g, pbar), { flange: f });
+      }
       case 'fixed': {
         // given molecular conductance for air at 20 °C, scaled with √(T/M) (3.120)
         const C = el.C * Math.sqrt((g.T / 293.15) * (28.96e-3 / g.M));
@@ -126,6 +131,21 @@
       default:
         return { C: Infinity, Cmol: Infinity, Cvisc: Infinity, Amin: Infinity, eq: '' };
     }
+  }
+
+  /** Flanged part → equivalent tube: bore d, centre-line length, bends (approximations, not from the book). */
+  function flangePart(el) {
+    const fl = Data.flange(el.size), d = fl.bore, leg = d + 0.025;
+    const base = { type: 'tube', d, bends: 0, alpha: 0.5, entrance: el.entrance !== false };
+    let tube;
+    switch (el.part) {
+      case 'elbow': tube = Object.assign(base, { L: 2 * leg, bends: 1 }); break;
+      case 'tee': tube = Object.assign(base, { L: 2 * leg }); break;
+      case 'gate': tube = Object.assign(base, { L: 0.3 * d + 0.045 }); break;
+      case 'angle': tube = Object.assign(base, { L: 2 * leg, bends: 1, alpha: 1 }); break;
+      default: tube = Object.assign(base, { L: Math.max(0, el.L || 0) });
+    }
+    return { fl, std: Data.flangeStd(fl.std), tube };
   }
 
   /** Series conductance of a line (3.73). */
@@ -197,12 +217,40 @@
   }
 
   // ---------------------------------------------------------------- pumps
+  /**
+   * Speed curve of a pump: 'typ' = typical shape of the pump type (relative to the nominal
+   * speed), 'flat' = constant nominal speed, 'sheet' = points from a data sheet [[p Pa, S m³/s]].
+   */
+  function curveOf(mode, typ, pts) {
+    if (mode === 'flat') return null;
+    if (mode === 'sheet') {
+      const q = (pts || []).filter(([p, S]) => p > 0 && S > 0).sort((a, b) => a[0] - b[0]);
+      return q.length >= 2 ? { abs: q } : null;
+    }
+    return typ ? { rel: typ.slice().sort((a, b) => a[0] - b[0]) } : null;
+  }
+  // linear in S, logarithmic in p; constant beyond the first and last point
+  function curveAt(pts, p) {
+    const x = Math.log10(Math.max(p, 1e-30));
+    if (x <= Math.log10(pts[0][0])) return pts[0][1];
+    for (let i = 1; i < pts.length; i++) {
+      const x1 = Math.log10(pts[i][0]);
+      if (x <= x1) { const x0 = Math.log10(pts[i - 1][0]); return pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * (x - x0) / (x1 - x0); }
+    }
+    return pts[pts.length - 1][1];
+  }
+  /** Pumping speed at the pump inlet pressure p (without the fall towards the ultimate pressure). */
+  function speedAt(pump, p) {
+    if (!pump.curve) return pump.S;
+    return pump.curve.abs ? curveAt(pump.curve.abs, p) : pump.S * curveAt(pump.curve.rel, p);
+  }
+
   function pumpSet(s) {
-    const hv = Data.hv(s.hvType);
+    const hv = Data.hv(s.hvType), rough = Data.rough(s.roughType);
     return {
-      rough: { S: s.roughS, pu: s.roughPu },
-      booster: s.boosterOn ? { S: s.boosterS, pu: s.boosterPu, on: s.boosterP } : null,
-      hv: hv.id === 'none' ? null : { S: s.hvS, pu: s.hvPu, cross: s.hvCross, backing: s.hvBacking, capture: hv.capture },
+      rough: { S: s.roughS, pu: s.roughPu, curve: curveOf(s.roughCurve, rough.curve, s.roughPts) },
+      booster: s.boosterOn ? { S: s.boosterS, pu: s.boosterPu, on: s.boosterP, curve: curveOf(s.roughCurve === 'flat' ? 'flat' : 'typ', Data.ROOTS.curve) } : null,
+      hv: hv.id === 'none' ? null : { S: s.hvS, pu: s.hvPu, cross: s.hvCross, backing: s.hvBacking, capture: hv.capture, curve: curveOf(s.hvCurve, hv.curve, s.hvPts) },
     };
   }
 
@@ -213,18 +261,20 @@
    * through the narrowest cross-section of the line (3.62).
    */
   function pumpFlow(s, g, pumps, phase, p) {
-    let S0, pu, line;
-    if (phase === 'hv') { S0 = pumps.hv.S; pu = pumps.hv.pu; line = s.hvLine; }
+    let pump, line;
+    if (phase === 'hv') { pump = pumps.hv; line = s.hvLine; }
     else {
       line = s.roughLine;
-      if (pumps.booster && p < pumps.booster.on) { S0 = pumps.booster.S; pu = pumps.booster.pu; }
-      else { S0 = pumps.rough.S; pu = pumps.rough.pu; }
+      pump = pumps.booster && p < pumps.booster.on ? pumps.booster : pumps.rough;
     }
-    let pp = p, C = Infinity, Amin = Infinity;
+    const pu = pump.pu;
+    // the speed curve is read at the pump inlet pressure pp, found by iteration
+    let pp = p, C = Infinity, Amin = Infinity, S0 = speedAt(pump, p);
     for (let i = 0; i < 3; i++) {
       const lc = lineC(line, g, Math.max((p + pp) / 2, 1e-30));
       C = lc.C; Amin = lc.Amin;
       pp = isFinite(C) ? (C * p + S0 * pu) / (C + S0) : p;
+      S0 = speedAt(pump, pp);
     }
     let Q = (isFinite(C) ? C * S0 / (C + S0) : S0) * (p - pu);
     const Qmax = g.choke * Amin * p;
@@ -386,7 +436,9 @@
     // conductances: high-vacuum line at the target pressure (and molecular limit), roughing line at 1 atm and 100 Pa
     const lineHv = lineC(s.hvLine, g, Math.max(s.target, 1e-12));
     const lineRough = lineC(s.roughLine, g, 1000);
-    const pumpMain = pumps.hv || { S: pumps.rough.S, pu: pumps.rough.pu };
+    // main pump at the target pressure (on its speed curve)
+    const mainPump = pumps.hv || pumps.rough;
+    const pumpMain = { S: speedAt(mainPump, Math.max(s.target, 1e-12)), Snom: mainPump.S, pu: mainPump.pu, curve: !!mainPump.curve };
     const mainLine = pumps.hv ? lineHv : lineC(s.roughLine, g, Math.max(s.target, 1e-12));
     const SeffMain = seff(pumpMain.S, mainLine.C);
 
@@ -405,7 +457,7 @@
     if (pumps.hv && !pumps.hv.capture && pumps.hv.backing > 0) {
       // highest throughput in operation, including the process gas (exercise 4-6)
       const Qmax = loadsEval.withProcess;
-      backing = { Qmax, Sreq: Qmax / pumps.hv.backing, Shave: pumps.rough.S };
+      backing = { Qmax, Sreq: Qmax / pumps.hv.backing, Shave: speedAt(pumps.rough, pumps.hv.backing) };
     }
 
     // pump types whose working range covers the target (§4.2: lower limit 5–10× above the ultimate pressure)
@@ -416,7 +468,7 @@
     let pProc = null;
     if (loadsEval.process > 0) {
       pProc = loadsEval.withProcess / SeffMain + pumpMain.pu;
-      for (let i = 0; i < 4; i++) pProc = loadsEval.withProcess / seff(pumpMain.S, lineC(pumps.hv ? s.hvLine : s.roughLine, g, pProc).C) + pumpMain.pu;
+      for (let i = 0; i < 4; i++) pProc = loadsEval.withProcess / seff(speedAt(mainPump, pProc), lineC(pumps.hv ? s.hvLine : s.roughLine, g, pProc).C) + pumpMain.pu;
     }
 
     const struct = structure(s);
@@ -424,7 +476,7 @@
       g, geo, pumps, hvType, roughType, loadsEval, pd, pEval, lineHv, lineRough, mainLine, SeffMain, pumpMain,
       pBaseEval, pProc, SeffReq, SpReq, stTarget, stChamber, lineD, backing, suitable, suitableRough, struct,
       range: Data.range(s.target), rangeEval: Data.range(pEval),
-      tau: geo.V / seff(pumps.rough.S, lineC(s.roughLine, g, ATM / 2).C),
+      tau: geo.V / seff(speedAt(pumps.rough, ATM / 2), lineC(s.roughLine, g, ATM / 2).C),
     };
     res.issues = checks(s, res);
     res.ok = pEval <= s.target * (1 + 1e-9);
@@ -435,6 +487,7 @@
     let d = Infinity;
     for (const el of line || []) {
       if (el.type === 'tube' || el.type === 'orifice') d = Math.min(d, el.d);
+      else if (el.type === 'flange') d = Math.min(d, Data.flange(el.size).bore);
       else if (el.type === 'rect') d = Math.min(d, el.a, el.b);
       else if (el.type === 'annulus') d = Math.min(d, Math.abs(el.du - el.di));
     }
@@ -489,6 +542,16 @@
     if (s.target < 1e-6 && hasElastomer) add('error', 'Ultra-high vacuum needs metal seals (ConFlat, gold or Helicoflex): a system with a single Viton O-ring barely reaches 10⁻⁷ Pa because of outgassing and permeation (§4.11.7).');
     else if (s.target < 1e-5 && hasElastomer) add('warn', 'Elastomer seals limit the ultimate pressure in the 10⁻⁶–10⁻⁷ Pa range; consider metal seals (§4.11.7).');
     if (s.target < 1e-5 && !s.baked) add('warn', 'Below about 10⁻⁵ Pa a bakeout is the only practical way to reach the pressure within a reasonable time (§4.11.1, table 10.1).');
+    // flanges from the library: KF and ISO have elastomer O-rings, CF copper gaskets
+    const oringFlanges = [...(s.hvLine || []), ...(r.pumps.hv ? [] : s.roughLine || [])]
+      .filter((el) => el.type === 'flange' && Data.flange(el.size).std !== 'CF');
+    if (s.target < 1e-6 && oringFlanges.length) add('warn', 'The high-vacuum line has KF or ISO flanges with elastomer O-rings; for ultra-high vacuum use CF flanges with copper gaskets, which do not outgas or let gas permeate and can be baked.');
+    if (s.baked && s.bakeT > 150 && oringFlanges.length) add('error', 'KF and ISO flanges in the pumping line are sealed with Viton O-rings (about {t} maximum); use CF flanges for a bakeout at {b}.', { t: q('temp', 150), b: q('temp', s.bakeT) });
+    // speed curve at the crossover
+    if (hv && r.pumps.hv.curve) {
+      const f = speedAt(r.pumps.hv, s.hvCross) / s.hvS;
+      if (f < 0.3) add('info', 'At the crossover pressure ({p}) the high-vacuum pump runs at only {pct} of its nominal speed (speed curve); a lower crossover pressure shortens the pump-down.', { p: q('pressure', s.hvCross), pct: q('pct', 100 * f) });
+    }
     if ((s.seals || []).some((x) => x.mat === 'silicone')) add('info', 'Silicone rubber has a very high permeability; Viton is preferred for high vacuum (§9.2.1).');
     if (!s.baked && s.tEval > 50 * H) add('info', 'The 1/t outgassing law holds for the first tens of hours (figure 10.1); later the decay is usually slower, so long pumping times are optimistic.');
 
@@ -554,7 +617,7 @@
   const Physics = {
     R, kB, NA, ATM, N_MONO,
     gasProps, gasState, regime, elementC, lineC, seff, geometry, outgRate, sealP, sealPermeation, gasLoads,
-    pumpSet, pumpFlow, pumpDown, rectPlate, circPlate, shellBuckling, sphereBuckling, structure, analyze,
+    pumpSet, pumpFlow, pumpDown, speedAt, curveAt, flangePart, rectPlate, circPlate, shellBuckling, sphereBuckling, structure, analyze,
     fmtSci, fmtNum, fmtTime,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Physics;

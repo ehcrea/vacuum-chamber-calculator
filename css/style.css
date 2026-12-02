@@ -462,3 +462,12 @@ svg .fit-late { stroke: var(--s2); stroke-width: 2; stroke-dasharray: 7 4; }
 .legend-key .k-reading { width: 8px !important; height: 8px !important; border: 0 !important; background: var(--s1); border-radius: 50%; }
 .legend-key .k-early { border-top: 2px dashed var(--s4) !important; }
 .legend-key .k-late { border-top: 2px dashed var(--s2) !important; }
+
+/* ---------- Speed curves, flange parts ---------- */
+svg .curve.seff { stroke-dasharray: 6 4; stroke-width: 1.8; }
+svg .target-v { stroke: var(--ok); stroke-width: 1.4; stroke-dasharray: 6 4; }
+.legend-key .k-seff { border-top: 2px dashed var(--text-2) !important; }
+label.pts { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+label.pts textarea { width: 100%; box-sizing: border-box; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 7px; padding: 6px 8px; resize: vertical; }
+label.pts .hint { font-weight: 400; }
+label.pts > .lt { display: block; line-height: 1.4; }

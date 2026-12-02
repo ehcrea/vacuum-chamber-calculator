@@ -67,8 +67,27 @@
     setSeg('#shape-picker', 'shape', state.shape);
     setSeg('#units', 'units', U.system);
     $('#punit').value = U.punit;
+    writePts();
     renderRows();
     visibility();
+  }
+
+  // Speed-curve points from a data sheet: shown in the display units, stored in SI.
+  const PTS = { rough: 'roughS', hv: 'speed' };
+  function writePts() {
+    for (const [k, q] of Object.entries(PTS)) {
+      $('#' + k + '-pts').value = (state[k + 'Pts'] || []).map(([p, S]) => `${fmtInput('pressure', p)}\t${fmtInput(q, S)}`).join('\n');
+    }
+  }
+  function readPts(k, text) {
+    state[k + 'Pts'] = RoR.parse(text).filter(([p, S]) => p > 0 && S > 0).map(([p, S]) => [U.fromDisplay('pressure', p), U.fromDisplay(PTS[k], S)]);
+  }
+  // Switching to "from the data sheet": start from the typical curve of the pump type.
+  function seedPts(k) {
+    if ((state[k + 'Pts'] || []).length >= 2) return;
+    const typ = (k === 'hv' ? Data.hv(state.hvType) : Data.rough(state.roughType)).curve || [[1e5, 1], [1, 1]];
+    const S = k === 'hv' ? state.hvS : state.roughS;
+    state[k + 'Pts'] = typ.map(([p, f]) => [p, f * S]);
   }
 
   function setSeg(sel, attr, value) {
@@ -82,6 +101,8 @@
     if (state.boosterOn) tags.add('booster');
     if (hv.id !== 'none') tags.add('hv');
     if (hv.id !== 'none' && !hv.capture) tags.add('backed');
+    if (state.roughCurve === 'sheet') tags.add('roughSheet');
+    if (hv.id !== 'none' && state.hvCurve === 'sheet') tags.add('hvSheet');
     for (const el of $$('[data-show]')) el.hidden = !el.dataset.show.split(' ').some((x) => tags.has(x));
   }
 
@@ -110,9 +131,12 @@
         state[el.dataset.key] = v;
         if (el.dataset.key === 'roughType') { applyPumpDefaults('rough'); writeInputs(); }
         if (el.dataset.key === 'hvType') { applyPumpDefaults('hv'); writeInputs(); }
+        if ((el.dataset.key === 'roughCurve' || el.dataset.key === 'hvCurve') && v === 'sheet') { seedPts(el.dataset.key.replace('Curve', '')); writePts(); }
+        if (el.dataset.key === 'roughCurve' || el.dataset.key === 'hvCurve') visibility();
         if (el.type === 'checkbox') visibility();
         schedule();
       } else if (el.dataset.row) rowInput(el);
+      else if (el.id === 'rough-pts' || el.id === 'hv-pts') { readPts(el.id.split('-')[0], el.value); schedule(); }
     });
     form.addEventListener('change', (e) => { if (e.target.tagName === 'SELECT' && e.target.dataset.row) rowInput(e.target, true); });
     $('#shape-picker').addEventListener('click', (e) => {
@@ -148,15 +172,25 @@
     rect: [['a', 'Width a', 'length'], ['b', 'Height b', 'length'], ['L', 'Length', 'length'], ['entrance', 'Entrance from chamber', 'check']],
     annulus: [['du', 'Outer diameter', 'length'], ['di', 'Inner diameter', 'length'], ['L', 'Length', 'length'], ['entrance', 'Entrance from chamber', 'check']],
     fixed: [['C', 'Conductance (air, 20 °C)', 'speed']],
+    flange: [['size', 'Flange', 'flange'], ['part', 'Fitting', 'part'], ['L', 'Length', 'length'], ['entrance', 'Entrance from chamber', 'check']],
   };
-  const ELEMENT_TYPES = [['tube', 'Tube'], ['orifice', 'Orifice / aperture'], ['rect', 'Rectangular duct'], ['annulus', 'Annular gap'], ['fixed', 'Valve / baffle (given C)']];
-  const ELEMENT_DEFAULTS = { tube: { d: 0.04, L: 0.5, bends: 0, alpha: 0.25, entrance: true }, orifice: { d: 0.04, dt: 0 }, rect: { a: 0.1, b: 0.02, L: 0.2, entrance: true }, annulus: { du: 0.1, di: 0.08, L: 0.2, entrance: true }, fixed: { C: 0.5 } };
+  const ELEMENT_TYPES = [['tube', 'Tube'], ['flange', 'Flanged part (KF, ISO, CF)'], ['orifice', 'Orifice / aperture'], ['rect', 'Rectangular duct'], ['annulus', 'Annular gap'], ['fixed', 'Valve / baffle (given C)']];
+  const ELEMENT_DEFAULTS = { tube: { d: 0.04, L: 0.5, bends: 0, alpha: 0.25, entrance: true }, orifice: { d: 0.04, dt: 0 }, rect: { a: 0.1, b: 0.02, L: 0.2, entrance: true }, annulus: { du: 0.1, di: 0.08, L: 0.2, entrance: true }, fixed: { C: 0.5 }, flange: { size: 'KF40', part: 'nipple', L: 0.2, entrance: true } };
 
   function field(list, i, key, label, q, value, extra = '') {
     if (q === 'check') return `<label class="check"><input type="checkbox" data-row="${list}:${i}:${key}" ${value !== false ? 'checked' : ''}> ${esc(t(label))}</label>`;
     if (q === 'alpha') {
       const opts = [[0.25, 'Smooth'], [0.5, 'Normal'], [1, 'Sharp (mitred)']].map(([v, n]) => `<option value="${v}" ${+value === v ? 'selected' : ''}>${esc(t(n))}</option>`).join('');
       return `<label>${esc(t(label))}<select data-row="${list}:${i}:${key}" data-rq="float">${opts}</select></label>`;
+    }
+    if (q === 'flange') {
+      const groups = Data.FLANGE_STDS.map((st) => `<optgroup label="${esc(t(st.name))} · ${esc(t(st.seal))}">` + Data.FLANGES.filter((f) => f.std === st.id)
+        .map((f) => `<option value="${f.id}" ${f.id === value ? 'selected' : ''}>${esc(f.name)}</option>`).join('') + '</optgroup>').join('');
+      return `<label>${esc(t(label))}<select data-row="${list}:${i}:${key}">${groups}</select></label>`;
+    }
+    if (q === 'part') {
+      const opts = Data.FLANGE_PARTS.map((x) => `<option value="${x.id}" ${x.id === value ? 'selected' : ''}>${esc(t(x.name))}</option>`).join('');
+      return `<label>${esc(t(label))}<select data-row="${list}:${i}:${key}">${opts}</select></label>`;
     }
     const u = U.label(q);
     return `<label>${esc(t(label))} ${u ? `<span class="u">[${esc(u)}]</span>` : ''}<input type="number" step="any" min="0" data-row="${list}:${i}:${key}" data-rq="${q}" value="${fmtInput(q, value)}" ${extra}></label>`;
@@ -189,7 +223,10 @@
       $('#' + list).innerHTML = state[list].map((el, i) => {
         const opts = ELEMENT_TYPES.map(([v, n]) => `<option value="${v}" ${v === el.type ? 'selected' : ''}>${esc(t(n))}</option>`).join('');
         let html = `<div class="row"><label>${esc(t('Element'))}<select data-row="${list}:${i}:type">${opts}</select></label>`;
-        for (const [k, lab, q] of ELEMENT_FIELDS[el.type]) html += field(list, i, k, lab, q, el[k] !== undefined ? el[k] : ELEMENT_DEFAULTS[el.type][k]);
+        for (const [k, lab, q] of ELEMENT_FIELDS[el.type]) {
+          if (el.type === 'flange' && k === 'L' && el.part !== 'nipple') continue; // other parts have catalogue lengths
+          html += field(list, i, k, lab, q, el[k] !== undefined ? el[k] : ELEMENT_DEFAULTS[el.type][k]);
+        }
         return html + delBtn(list, i) + '</div>';
       }).join('') || `<p class="hint">${esc(t('Pump directly on the chamber (no line).'))}</p>`;
     }
@@ -214,7 +251,7 @@
       renderRows();
     } else {
       item[key] = v;
-      if (key === 'mat' || key === 'dbl') renderRows();
+      if (key === 'mat' || key === 'dbl' || key === 'part') renderRows();
     }
     schedule();
   }
@@ -255,6 +292,11 @@
     renderIssues();
     $('#chart').innerHTML = Charts.pumpDown(res, state, { fmtP: fP, t });
     $('#chart-legend').innerHTML = Charts.legend(res, t);
+    $('#speed-chart').innerHTML = Charts.speedCurves(res, state, { t, P });
+    $('#speed-legend').innerHTML = Charts.speedLegend(res, t);
+    $('#speed-note').textContent = t('Pump: speed at its inlet from the speed curve, falling to zero at the ultimate pressure. Chamber: effective speed through the pumping line, S_eff = Q/p. Speed curves: {rough}; {hv}.', {
+      rough: t(curveLabel(state.roughCurve)), hv: res.pumps.hv ? t(curveLabel(state.hvCurve)) : t('no high-vacuum pump'),
+    });
     $('#schematic').innerHTML = Drawing.schematic(state, res, { t, fL, fS, fP });
     renderLoads();
     renderMetrics();
@@ -293,6 +335,8 @@
     chip.className = 'status-chip ' + lv;
     chip.textContent = t(lv === 'ok' ? 'OK' : lv === 'warn' ? 'Check' : 'Problem');
   }
+
+  function curveLabel(mode) { return mode === 'flat' ? 'constant speed' : mode === 'sheet' ? 'from the data sheet' : 'typical for the pump type'; }
 
   function renderIssues() {
     const box = $('#issues');
@@ -356,6 +400,11 @@
       case 'rect': return t('Duct {a} × {b} × {l}', { a: L(el.a), b: L(el.b), l: L(el.L) });
       case 'annulus': return t('Annulus Ø{a}/Ø{b} × {l}', { a: L(el.du), b: L(el.di), l: L(el.L) });
       case 'fixed': return t('Valve / baffle');
+      case 'flange': {
+        const f = P.flangePart(el);
+        const part = Data.FLANGE_PARTS.find((x) => x.id === el.part) || Data.FLANGE_PARTS[0];
+        return f.fl.name + ', ' + t(part.name) + ' · Ø' + L(f.tube.d) + (el.part === 'nipple' ? ' × ' + L(f.tube.L) : '');
+      }
       default: return el.type;
     }
   }
