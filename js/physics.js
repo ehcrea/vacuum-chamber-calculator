@@ -294,7 +294,7 @@
     let t = 0, p = Math.max(s.p0, 1e-12);
     let phase = 'rough';
     if (pumps.hv && p <= pumps.hv.cross) phase = 'hv';
-    const out = { t: [0], p: [p], phase: [phase], tCross: null, tTarget: null, choked: false, crossBlocked: false, pEval: null };
+    const out = { t: [0], p: [p], phase: [phase], S: [null], tCross: null, tTarget: null, choked: false, crossBlocked: false, pEval: null };
     if (pumps.hv && p <= pumps.hv.cross) out.tCross = 0;
     if (p <= s.target) out.tTarget = 0;
     const flow = (ph, x) => pumpFlow(s, g, pumps, ph, x);
@@ -311,11 +311,12 @@
       // p_eq = Q/S + p_u as p = p_eq + (p − p_eq)·e^(−S·Δt/V) (7.4), (7.7); S is taken at the
       // geometric mean pressure of the step and iterated
       const speed = (x) => { const f = flow(phase, x); return { S: Math.max(f.Q / Math.max(x - f.pu, x * 1e-12), 1e-15), pu: f.pu }; };
-      let pn = p;
+      let pn = p, Sstep = 0;
       for (let k = 0; k < 4; k++) {
         const sp = speed(Math.sqrt(p * Math.max(pn, 1e-30)));
         const peq = Qin / sp.S + sp.pu;
         pn = peq + (p - peq) * Math.exp(-sp.S * dt / V);
+        Sstep = sp.S;
       }
       if (flow(phase, pn).choked) out.choked = true;
       // events (log-linear interpolation inside the step)
@@ -326,13 +327,119 @@
       if (phase === 'rough' && pumps.hv && p <= pumps.hv.cross) {
         out.tCross = t; phase = 'hv';
       }
-      out.t.push(t); out.p.push(p); out.phase.push(phase);
+      out.t.push(t); out.p.push(p); out.phase.push(phase); out.S.push(Sstep);
     }
     if (out.pEval === null) out.pEval = p;
     // can the roughing stage reach the crossover pressure at all?
     if (pumps.hv && out.tCross === null) out.crossBlocked = true;
     out.steps = steps;
     return out;
+  }
+
+  // ---------------------------------------------------------------- gas composition (not from the book)
+  /*
+   * Typical make-up of each gas source. Unbaked metals, glass and ceramics release mostly
+   * water vapour; after a bakeout the water is gone and hydrogen diffusing out of the metal
+   * dominates (chapter 10). Polymers release water and organic vapours. Leaks and permeation
+   * bring in air. "other" = CO, CO₂, CH₄ and hydrocarbons.
+   */
+  const SPECIES = ['H2O', 'H2', 'air', 'other'];
+  const MIX = {
+    unbaked: { H2O: 0.85, H2: 0.05, other: 0.10 },
+    polymer: { H2O: 0.70, other: 0.30 },
+    bakedMetal: { H2: 0.85, other: 0.15 },
+    bakedOther: { H2O: 0.40, H2: 0.40, other: 0.20 },
+  };
+  function mixOf(matId, s, t) {
+    const m = Data.outg(matId);
+    if (m.kind === 'polymer') return MIX.polymer;
+    if (s.baked && t >= (s.bakeH || 0) * H) return m.kind === 'metal' ? MIX.bakedMetal : MIX.bakedOther;
+    return MIX.unbaked;
+  }
+
+  /** The gas load at time t split by gas: { H2O, H2, air, other } [Pa·m³/s]; sums to gasLoads().total. */
+  function loadMix(s, t, geo) {
+    geo = geo || geometry(s);
+    const T = s.T + 273.15;
+    const out = { H2O: 0, H2: 0, air: 0, other: 0 };
+    const add = (q, mix) => { for (const k in mix) out[k] += q * mix[k]; };
+    const wm = Data.struct(s.wallMat).outg;
+    add(outgRate(wm, s, t) * geo.A, mixOf(wm, s, t));
+    for (const c of s.comps || []) add(outgRate(c.mat, s, t, c) * Math.max(0, c.area), mixOf(c.mat, s, t));
+    for (const se of s.seals || []) {
+      out.air += sealPermeation(se, T, ATM);
+      const om = Data.seal(se.mat).outg;
+      add(outgRate(om, s, t) * Math.PI * se.D * (se.d / 2) * (se.n || 1), mixOf(om, s, t));
+    }
+    out.air += Math.max(0, s.leak || 0);
+    return out;
+  }
+
+  /**
+   * Partial pressures during the pump-down: each gas follows V·dp_i/dt = Q_i(t) − S·p_i with
+   * the speed S of the simulation step, so they add up to the total pressure (the rest is the
+   * pump's own ultimate pressure). The chamber starts filled with air. All gases are pumped
+   * at the same speed; real pumps differ per gas (turbo and cryopumps pump H₂ worse, cryopumps
+   * pump water much faster).
+   */
+  function composition(s, geo, pd) {
+    const V = geo.V;
+    const sp = { H2O: [0], H2: [0], air: [pd.p[0]], other: [0] };
+    for (let i = 1; i < pd.t.length; i++) {
+      const S = pd.S[i], e = Math.exp(-S * (pd.t[i] - pd.t[i - 1]) / V);
+      const Q = loadMix(s, pd.t[i], geo);
+      for (const k of SPECIES) { const eq = Q[k] / S; sp[k].push(eq + (sp[k][i - 1] - eq) * e); }
+    }
+    return { t: pd.t, p: pd.p, sp };
+  }
+
+  /** Partial pressures and shares of the total at time tq (log interpolation). */
+  function compositionAt(comp, tq) {
+    const n = comp.t.length;
+    let i = 1;
+    while (i < n - 1 && comp.t[i] < tq) i++;
+    const a = comp.t[i - 1], b = comp.t[i];
+    const w = b > a ? clamp((tq - a) / (b - a), 0, 1) : 1;
+    const li = (arr) => Math.exp(Math.log(Math.max(arr[i - 1], 1e-300)) * (1 - w) + Math.log(Math.max(arr[i], 1e-300)) * w);
+    const p = li(comp.p), parts = {}, frac = {};
+    let sum = 0;
+    for (const k of SPECIES) { parts[k] = li(comp.sp[k]); sum += parts[k]; }
+    for (const k of SPECIES) frac[k] = parts[k] / p;
+    frac.pump = Math.max(0, 1 - sum / p);
+    const main = SPECIES.reduce((m, k) => (parts[k] > parts[m] ? k : m), SPECIES[0]);
+    return { p, parts, frac, main };
+  }
+
+  // ---------------------------------------------------------------- venting (not from the book)
+  /**
+   * Venting the chamber to atmosphere through an ideal orifice of diameter d from a gas supply
+   * at 1 atm (isentropic nozzle flow, discharge coefficient 1, chamber kept at the wall
+   * temperature). The flow is choked (sonic, constant) until the chamber reaches the critical
+   * pressure ratio (0.53 atm for air), then falls to zero at 1 atm.
+   */
+  function venting(s, geo) {
+    const d = s.ventD;
+    if (!(d > 0)) return null;
+    const g = gasProps(s.ventGas || 'N2', s.T + 273.15), k = g.kappa, p0 = ATM, V = geo.V;
+    const A = Math.PI * d * d / 4;
+    const rc = Math.pow(2 / (k + 1), k / (k - 1));
+    const c = A * p0 * Math.sqrt(2 * k / (k - 1) * R * g.T / g.M);
+    const Q = (p) => { const r = Math.max(p / p0, rc); return c * Math.sqrt(Math.max(0, Math.pow(r, 2 / k) - Math.pow(r, (k + 1) / k))); };
+    const Q0 = Q(0);
+    const pStart = Math.min(Math.max(s.target || 0, 0), rc * p0);
+    const tChoked = V * (rc * p0 - pStart) / Q0;
+    // subsonic part with p = p0·(1 − u²): dt = 2·V·p0·u·du / Q(p); near 1 atm Q ≈ c·u·√((κ−1)/κ)
+    const N = 200, uc = Math.sqrt(1 - rc), curve = [[0, pStart], [tChoked, rc * p0]];
+    const f = (u) => (u > 1e-9 ? 2 * V * p0 * u / Q(p0 * (1 - u * u)) : 2 * V * p0 / (c * Math.sqrt((k - 1) / k)));
+    let tt = tChoked, t95 = null;
+    for (let i = 0; i < N; i++) {
+      const u1 = uc * (1 - i / N), u2 = uc * (1 - (i + 1) / N);
+      tt += (u1 - u2) / 6 * (f(u1) + 4 * f((u1 + u2) / 2) + f(u2));      // Simpson
+      const p = p0 * (1 - u2 * u2);
+      if (t95 === null && p >= 0.95 * p0) t95 = tt;
+      if (i % 5 === 4) curve.push([tt, p]);
+    }
+    return { gas: g, d, A, Q0, rc, pc: rc * p0, tChoked, t95, tVent: tt, curve };
   }
 
   // ---------------------------------------------------------------- structure (not from the book)
@@ -472,8 +579,10 @@
     }
 
     const struct = structure(s);
+    const comp = pd ? composition(s, geo, pd) : null;
     const res = {
       g, geo, pumps, hvType, roughType, loadsEval, pd, pEval, lineHv, lineRough, mainLine, SeffMain, pumpMain,
+      comp, compEval: comp ? compositionAt(comp, s.tEval) : null, vent: venting(s, geo),
       pBaseEval, pProc, SeffReq, SpReq, stTarget, stChamber, lineD, backing, suitable, suitableRough, struct,
       range: Data.range(s.target), rangeEval: Data.range(pEval),
       tau: geo.V / seff(speedAt(pumps.rough, ATM / 2), lineC(s.roughLine, g, ATM / 2).C),
@@ -616,7 +725,7 @@
 
   const Physics = {
     R, kB, NA, ATM, N_MONO,
-    gasProps, gasState, regime, elementC, lineC, seff, geometry, outgRate, sealP, sealPermeation, gasLoads,
+    gasProps, gasState, regime, loadMix, composition, compositionAt, venting, SPECIES, elementC, lineC, seff, geometry, outgRate, sealP, sealPermeation, gasLoads,
     pumpSet, pumpFlow, pumpDown, speedAt, curveAt, flangePart, rectPlate, circPlate, shellBuckling, sphereBuckling, structure, analyze,
     fmtSci, fmtNum, fmtTime,
   };

@@ -86,6 +86,9 @@
         pdf.text(lines, PAGE.m, y + size * 0.38);
         y += lines.length * size * 0.45 + 1.5;
       },
+      kvHeight([k, v], width) {
+        return Math.max(pdf.splitTextToSize(clean(k), width * 0.5).length, pdf.splitTextToSize(clean(v), width * 0.48).length) * 3.7 + 1.6;
+      },
       kvRows(rows, x, width, size = 8.3) {
         for (const [k, v] of rows) {
           const kLines = pdf.splitTextToSize(clean(k), width * 0.5);
@@ -136,12 +139,17 @@
   function twoColumnRows(w, rows) {
     const colW = (PAGE.w - 2 * PAGE.m - 8) / 2;
     const half = Math.ceil(rows.length / 2);
-    const y0 = w.y;
-    w.kvRows(rows.slice(0, half), PAGE.m, colW);
-    const yLeft = w.y;
-    w.y = y0;
-    w.kvRows(rows.slice(half), PAGE.m + colW + 8, colW);
-    w.y = Math.max(yLeft, w.y) + 2;
+    // row by row, so that both columns move to a new page together
+    for (let i = 0; i < half; i++) {
+      const L = rows[i], R = rows[half + i];
+      const h = Math.max(w.kvHeight(L, colW), R ? w.kvHeight(R, colW) : 0);
+      w.ensure(h);
+      const y0 = w.y;
+      w.kvRows([L], PAGE.m, colW);
+      if (R) { w.y = y0; w.kvRows([R], PAGE.m + colW + 8, colW); }
+      w.y = y0 + h;
+    }
+    w.y += 2;
   }
 
   // ---------- SVG → PNG ----------
@@ -185,8 +193,8 @@
     App.rerender();
     try {
       const grab = (sel) => { const s = document.querySelector(sel + ' svg'); return s ? svgToPng(s) : Promise.resolve(null); };
-      const [chart, schem] = await Promise.all([grab('#chart'), grab('#schematic')]);
-      return { chart, schem };
+      const [chart, schem, comp] = await Promise.all([grab('#chart'), grab('#schematic'), grab('#comp-chart')]);
+      return { chart, schem, comp };
     } finally {
       if (prev === null) html.removeAttribute('data-theme'); else html.setAttribute('data-theme', prev);
       App.rerender();
@@ -283,9 +291,30 @@
     ].map(([n, v]) => ({ cells: [t(n), F.fQ(v), pct(v)] })).concat([{ cells: [t('Total (base load)'), F.fQ(L.total), ''], bold: true }])
       .concat(L.process > 0 ? [{ cells: [t('Process gas (in operation)'), F.fQ(L.process), ''] }] : []), [100, 50, 30]);
 
+    if (res.compEval) {
+      const c = res.compEval;
+      w.heading(t('Gas composition at the pumping time'));
+      if (figs.comp) { const hK = w.image(figs.comp, contentW, 75); w.y += hK + 3; }
+      const keys = ['H2O', 'H2', 'air', 'other'].concat(c.frac.pump >= 0.005 ? ['pump'] : []);
+      w.table([t('Gas'), t('Partial pressure'), t('Share')], keys.map((k) => ({
+        cells: [t(k === 'pump' ? 'Pump ultimate pressure' : Charts.GAS_NAMES[k]), k === 'pump' ? F.fP(c.frac.pump * c.p) : F.fP(c.parts[k]), I18N.pct(U.fmtNumber(100 * c.frac[k], 0))],
+      })).concat([{ cells: [t('Total'), F.fP(c.p), ''], bold: true }]), [100, 50, 30]);
+    }
+
     w.heading(t('Results'));
     const met = Array.from(document.querySelectorAll('#metrics .metric')).map((m) => [m.querySelector('.k').textContent, m.querySelector('.v').textContent + (m.querySelector('.s') ? ' (' + m.querySelector('.s').textContent + ')' : '')]);
     twoColumnRows(w, met);
+
+    if (res.vent) {
+      const v = res.vent;
+      w.heading(t('Venting to atmosphere'));
+      twoColumnRows(w, [
+        [t('Time to atmosphere'), F.fTime(v.tVent) + ' (' + t('through Ø{d}, {gas}', { d: F.fL(v.d), gas: t(Data.gas(s.ventGas).name) }) + ')'],
+        [t('Time to 95 % of atmosphere'), F.fTime(v.t95)],
+        [t('Choked flow until'), F.fP(v.pc) + ' (' + t('after {t}', { t: F.fTime(v.tChoked) }) + ')'],
+        [t('Initial vent flow'), F.fQ(v.Q0)],
+      ]);
+    }
 
     // lines
     w.heading(t('Pumping lines'));

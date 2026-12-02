@@ -23,6 +23,7 @@
     leak: 1e-8, process: 0,
     // operation
     p0: 101325, target: 1e-4, tEval: 10 * H,
+    ventD: 0.006, ventGas: 'N2',
     // roughing
     roughType: 'scroll', roughS: 15 / H, roughPu: 1,
     boosterOn: false, boosterS: 250 / H, boosterPu: 1e-2, boosterP: 1000,

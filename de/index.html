@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=8">
+  <link rel="stylesheet" href="../css/style.css?v=9">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vakuumkammer-Rechner</h1>
-        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.3</p>
+        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.4</p>
       </div>
     </div>
     <div class="toolbar">
@@ -146,6 +146,10 @@
           <label>Temperatur <span class="u" data-unit="temp"></span><input type="number" step="any" data-key="T" data-q="temp"></label>
           <label><span class="lt">Gas <span class="tip" tabindex="0" title="Gas für Leitwerte, mittlere freie Weglänge und Strömungsart. Die Ausgasung nicht ausgeheizter Systeme ist überwiegend Wasserdampf, Luftlecks sind Luft.">ⓘ</span></span>
             <select data-key="gas" id="gas"></select>
+          </label>
+          <label><span class="lt">Durchmesser Belüftungsventil <span class="tip" tabindex="0" title="Kleinste Öffnung, durch die die Kammer wieder auf Atmosphärendruck belüftet wird. Nur für die Belüftungszeit; 0 blendet sie aus.">ⓘ</span></span> <span class="u" data-unit="length"></span><input type="number" step="any" min="0" data-key="ventD" data-q="length"></label>
+          <label><span class="lt">Belüftungsgas <span class="tip" tabindex="0" title="Gas, das beim Belüften eingelassen wird, meist trockener Stickstoff, damit weniger Wasserdampf an den Wänden adsorbiert.">ⓘ</span></span>
+            <select data-key="ventGas" id="ventGas"></select>
           </label>
         </div>
         <p class="hint" id="range-hint"></p>
@@ -261,8 +265,16 @@
       <div class="card issues" id="issues" hidden></div>
 
       <div class="card">
-        <div class="card-head"><h2 id="chart-title">Auspumpkurve</h2><span class="legend-key" id="chart-legend"></span></div>
+        <div class="card-head"><h2 id="chart-title">Auspumpkurve</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Auspumpkurve mit den Partialdrücken als CSV-Datei herunterladen">CSV</button></div>
         <div class="drawing chart" id="chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Gaszusammensetzung beim Auspumpen</h2><span class="legend-key" id="comp-legend"></span></div>
+        <div class="drawing chart" id="comp-chart"></div>
+        <div class="share-bar" id="comp-bar"></div>
+        <p class="card-note" id="comp-text"></p>
+        <p class="card-note">Typische Zusammensetzung jeder Quelle: ungeheizte Metall-, Glas- und Keramikflächen geben vor allem Wasserdampf ab, ausgeheizte Metalle vor allem Wasserstoff, Polymere Wasser und organische Dämpfe; Lecks und Permeation bringen Luft herein. Alle Gase werden hier mit demselben Saugvermögen gepumpt, reale Pumpen unterscheiden sich je nach Gas (Turbo- und Kryopumpen pumpen Wasserstoff schlechter, Kryopumpen Wasser deutlich schneller). Ein Restgasanalysator zeigt die tatsächliche Zusammensetzung.</p>
       </div>
 
       <div class="grid-cards">
@@ -290,6 +302,12 @@
         <div class="card-head"><h2>Saugvermögen über dem Druck</h2><span class="legend-key" id="speed-legend"></span></div>
         <div class="drawing chart" id="speed-chart"></div>
         <p class="card-note" id="speed-note"></p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Belüften auf Atmosphärendruck</h2></div>
+        <div class="metrics" id="vent-metrics"></div>
+        <div class="drawing chart" id="vent-chart"></div>
+        <p class="card-note">Ideale Blende mit dem Durchmesser des Belüftungsventils, gespeist mit 1 atm: Die Strömung ist kritisch (Schallgeschwindigkeit, konstant), bis die Kammer etwa eine halbe Atmosphäre erreicht, danach wird sie langsamer. Das Gas in der Kammer hat die Wandtemperatur. Reale Ventile, Filter und Leitungen belüften langsamer. Schnelles Belüften wirbelt Partikel auf, kann dünne Fenster und Filter beschädigen und muss bei einer noch laufenden Turbopumpe begrenzt werden.</p>
       </div>
       <div class="card">
         <div class="card-head"><h2>Pumpenauswahl</h2></div>
@@ -329,6 +347,7 @@
 <li><b>Auspumpen.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), mit Exponentialschritten integriert (7.4, 7.7); das Saugvermögen sinkt wie S₀·(1 − p_u/p) (7.8), der Durchfluss ist durch kritische Strömung im engsten Querschnitt der Leitung begrenzt, eine optionale Wälzkolbenpumpe übernimmt unter ihrem Einschaltdruck und die Hochvakuumpumpe beim Umschaltdruck. Das 1/t-Gesetz wird über seinen Gültigkeitsbereich von einigen zehn Stunden hinaus mit Warnung extrapoliert.</li>
 <li><b>Pumpen.</b> Enddrücke, Arbeitsbereiche und typisches Saugvermögen aus den Tabellen von Kapitel 4; der Arbeitsbereich endet 5- bis 10-mal über dem Enddruck. Vorpumpe: S_b ≥ Q_max/p_b,max (Aufgaben 4-3, 4-6).</li>
 <li><b>Saugvermögenskurven und Flansche (nicht aus dem Buch).</b> Standardmäßig folgt jede Pumpe einer typischen Kurve ihres Typs, allgemeine Formen aus Herstellerdatenblättern: Turbopumpen verlieren oberhalb von etwa 10⁻¹ Pa an Saugvermögen, Diffusionspumpen sind oberhalb von etwa 10⁻¹ Pa überlastet, Ionenpumpen sind um 10⁻⁴ Pa am schnellsten. Sie können ein konstantes Saugvermögen wählen oder die Kurve aus dem Datenblatt Ihrer Pumpe eingeben. Flanschbauteile (KF, ISO-K/F, CF) werden als Rohre mit dem typischen Innendurchmesser des Flansches gerechnet: Bogen- und T-Stück-Schenkel d + 25 mm, Schieberventile 0,3·d + 45 mm Baulänge, Eckventile als Bogen mit scharfer Umlenkung. Prüfen Sie Innendurchmesser und Längen der tatsächlichen Bauteile.</li>
+<li><b>Gaszusammensetzung und Belüften (nicht aus dem Buch).</b> Jede Gasquelle hat eine typische Zusammensetzung: nicht ausgeheizte Metalle, Glas und Keramik 85 % Wasserdampf, 5 % Wasserstoff, 10 % CO, CO₂ und Kohlenwasserstoffe; ausgeheizte Metalle 85 % Wasserstoff; Polymere 70 % Wasserdampf; Lecks und Permeation Luft. Die Partialdrücke folgen V·dp_i/dt = Q_i − S·p_i mit dem Saugvermögen der Auspumpsimulation, für alle Gase gleich. Belüften: isentrope Strömung durch eine ideale Blende aus 1 atm (Ausflusszahl 1), kritisch unterhalb des kritischen Druckverhältnisses (0,53 für Luft), Gas in der Kammer bei Wandtemperatur.</li>
 <li><b>Wandfestigkeit (nicht im Buch).</b> Zylinder: elastisches Beulen nach Windenburg–Trilling mit der Grenze für lange Zylinder 2E/(1−ν²)·(t/D)³; Kugeln: 0,25·E·(t/Rₒ)², eine untere Schranke, die mit dem Standard-Sicherheitsfaktor 4 dem elastischen zulässigen Druck nach ASME VIII-1 UG-28(d) entspricht; ebene Platten unter 1 atm: Formeln nach Roark für eingespannte oder frei aufgelagerte Rechteck- und Kreisplatten. Stutzen, Flansche, Schweißnähte und Versteifungen brauchen einen eigenen Nachweis nach dem geltenden Druckbehälter-Regelwerk.</li>
 <li><b>Nicht enthalten.</b> Gasgemische und Partialdrücke, Kompressionsverhältnis von Turbopumpen, Desorptionsspitzen beim Ausheizen, diffusionsbegrenzte Ausgasung, virtuelle Lecks, Leitwert komplexer Geometrien (ein Element mit festem Leitwert verwenden), thermische Transpiration.</li>
 <li><b>Prüfung gegen andere Quellen.</b> Neben den Buchbeispielen vergleichen die Tests den Rechner mit Standardwerten aus Handbüchern für Luft bei 20 °C (Blende 11,6 L/s pro cm², langes Rohr 12,1·d³/l, Poiseuille 135·d⁴·p̄/l, kritische Blende ≈ 20 L/s pro cm²; d und l in cm, p̄ in mbar): alle stimmen auf 1 % überein. Das Zylinderbeulen stimmt auf 5 % mit der Formel nach von Mises aus EN 13445-3 überein. Bekannte Abweichung: Der Kurzrohrfaktor 4d/(4d + 3l) des Buches liegt bis zu etwa 11 % über den exakten Clausing-Werten; Leitwerte kurzer Rohre sind daher etwas optimistisch.</li>
@@ -346,7 +365,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Schließen" aria-label="Schließen">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.3 · von E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.4 · von E. Tozlu</p></div></div>
 <p>Ein kostenloses Browser-Werkzeug zur Auslegung einer Vakuumkammer und ihres Pumpsystems. Es summiert die Gaslast aus Ausgasung, Permeation durch Dichtungen und Lecks, berechnet den Leitwert der Pumpleitungen und das effektive Saugvermögen, simuliert das Auspumpen ab Atmosphäre und prüft die Wände gegen Einbeulen. Alle Berechnungen laufen in Ihrem Browser.</p>
 <p>Formeln, Werkstoffdaten und Rechenbeispiele stammen aus dem Lehrbuch <i>Vacuum Science and Technology</i> von Bart Suurmeijer, Theo Mulder und Jan Verhoeven; die Gleichungsnummern der Schritt-für-Schritt-Berechnung beziehen sich darauf. Die Wandprüfung verwendet die Plattenformeln nach Roark und die Beulformel nach Windenburg–Trilling. Keine Verbindung zu oder Empfehlung durch die Autoren oder den Verlag.</p>
 <p>Erstellt von E. Tozlu. Weitere Engineering-Werkzeuge und Projekte auf <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -385,6 +404,8 @@
 </ul>
 <h3>Druckanstiegstest</h3>
 <p>Die Kammer gibt es schon? Schließen Sie das Ventil zur Pumpe, notieren Sie den Druck alle paar Minuten und fügen Sie die Messwerte in <b>Druckanstiegstest</b> ein. Ein geradliniger Anstieg bedeutet ein Leck, ein abflachender Anstieg Ausgasung; der Dialog liefert Leckrate und Gaslast.</p>
+<h3>Welches Gas begrenzt den Druck?</h3>
+<p>Das Diagramm <b>Gaszusammensetzung</b> teilt den Druck in Wasserdampf, Wasserstoff, Luft und andere Gase auf. Wasserdampf begrenzt meist eine nicht ausgeheizte Kammer, Wasserstoff eine ausgeheizte, Luft eine Kammer mit Lecks oder vielen O-Ringen. <b>Belüften auf Atmosphärendruck</b> gibt die Zeit zum Belüften durch das Belüftungsventil an (Durchmesser unter Druck &amp; Gas). <b>CSV</b> über der Auspumpkurve lädt die Kurve mit den Partialdrücken für eine Tabellenkalkulation herunter.</p>
 <h3>Kostenlose Lektüre für Studierende</h3>
 <p>Alle folgenden Quellen sind online frei lesbar (auf Englisch) und grob von einführend bis vertiefend geordnet.</p>
 <ul class="reading">
@@ -454,16 +475,16 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=8"></script>
-  <script src="../js/i18n.js?v=8"></script>
-  <script src="../js/data.js?v=8"></script>
-  <script src="../js/physics.js?v=8"></script>
-  <script src="../js/presets.js?v=8"></script>
-  <script src="../js/steps.js?v=8"></script>
-  <script src="../js/drawing.js?v=8"></script>
-  <script src="../js/ror.js?v=8"></script>
-  <script src="../js/charts.js?v=8"></script>
-  <script src="../js/report.js?v=8"></script>
-  <script src="../js/app.js?v=8"></script>
+  <script src="../js/units.js?v=9"></script>
+  <script src="../js/i18n.js?v=9"></script>
+  <script src="../js/data.js?v=9"></script>
+  <script src="../js/physics.js?v=9"></script>
+  <script src="../js/presets.js?v=9"></script>
+  <script src="../js/steps.js?v=9"></script>
+  <script src="../js/drawing.js?v=9"></script>
+  <script src="../js/ror.js?v=9"></script>
+  <script src="../js/charts.js?v=9"></script>
+  <script src="../js/report.js?v=9"></script>
+  <script src="../js/app.js?v=9"></script>
 </body>
 </html>

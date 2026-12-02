@@ -20,6 +20,9 @@ A free, browser-based tool for designing a vacuum chamber and its pumping system
   - Roughing pump with optional Roots booster, then crossover to a high-vacuum pump (turbo, diffusion, cryo, ion, …).
   - Pump speed curves: typical speed-against-pressure shapes per pump type (turbo pumps slowing above 10⁻¹ Pa, ion pumps peaking near 10⁻⁴ Pa, …), a constant speed, or your own data-sheet curve. A chart shows the pump speed and the effective speed at the chamber.
   - Pressure-vs-time chart, time to reach the target and base pressure.
+  - Gas composition: partial pressures of water vapour, hydrogen, air and other gases during the pump-down, to show which gas limits the pressure.
+  - CSV export of the pump-down curve with the partial pressures.
+- **Venting time** to atmosphere through the vent valve (choked, then subsonic flow), with dry nitrogen, air or other vent gases.
 - **Design checks**: required pumping speed, backing pump size, crossover pressure, choked flow and pump range.
 - **Wall strength**: plate stress and deflection (Roark), shell buckling (Windenburg–Trilling) and the minimum wall thickness.
 - **Rate-of-rise test** for an existing chamber: paste the pressure readings taken after closing the valve to the pump. The calculator fits the early and late slope and tells a leak (straight rise) from outgassing (a rise that levels off). It gives the total gas load V·dp/dt, an upper bound for the leak rate and the base pressure this gas load gives with the current design.

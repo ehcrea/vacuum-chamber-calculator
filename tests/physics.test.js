@@ -187,6 +187,40 @@ for (const p of Pr.PRESETS) {
   truthy('rate of rise: parses tabs, semicolons, decimal commas, skips headers', JSON.stringify(parsed) === '[[0,0.0015],[1,0.002],[2,3],[3,4]]');
 }
 
+// Gas composition (not from the book)
+{
+  const sumOk = Pr.PRESETS.every((pr) => {
+    const L = P.gasLoads(pr.state, 3600), M = P.loadMix(pr.state, 3600);
+    return Math.abs(M.H2O + M.H2 + M.air + M.other - L.total) <= 1e-9 * L.total;
+  });
+  truthy('gas composition: the split loads add up to the gas load (all presets)', sumOk);
+  const lab = P.analyze(Pr.preset('lab').state).compEval;
+  check('gas composition: partial pressures + pump share add up to the total', lab.frac.H2O + lab.frac.H2 + lab.frac.air + lab.frac.other + lab.frac.pump, 1, 0.01);
+  truthy('gas composition: unbaked load lock is limited by water vapour', P.analyze(Pr.preset('loadlock').state).compEval.main === 'H2O');
+  truthy('gas composition: baked UHV chamber is limited by hydrogen', P.analyze(Pr.preset('uhv').state).compEval.main === 'H2');
+  const pd = P.analyze(Pr.preset('lab').state).comp;
+  truthy('gas composition: the chamber starts with air only', pd.sp.air[0] === pd.p[0] && pd.sp.H2O[0] === 0);
+}
+
+// Venting through an ideal orifice (not from the book)
+{
+  const s = Object.assign(Pr.clone(Pr.DEFAULTS), { ventD: 0.01, ventGas: 'air', T: 20, target: 0 });
+  const geo = P.geometry(s), v = P.venting(s, geo), g = P.gasProps('air', 293.15);
+  check('venting: initial flow is the choked orifice flow (3.43)', v.Q0, g.choke * Math.PI * 0.01 ** 2 / 4 * P.ATM, 0.001);
+  check('venting: critical pressure ratio of air 0.528', v.pc / P.ATM, 0.528, 0.002);
+  check('venting: choked phase lasts V·p*/Q0', v.tChoked, geo.V * v.pc / v.Q0, 0.001);
+  // brute-force time integration of V·dp/dt = Q(p)
+  const k = g.kappa, c = Math.PI * 0.01 ** 2 / 4 * P.ATM * Math.sqrt(2 * k / (k - 1) * P.R * g.T / g.M);
+  let p = 0, tt = 0;
+  const dt = v.tVent / 2e5;
+  while (p < P.ATM * (1 - 1e-9) && tt < 3 * v.tVent) {
+    const r = Math.max(p / P.ATM, v.rc);
+    p += c * Math.sqrt(Math.max(0, r ** (2 / k) - r ** ((k + 1) / k))) / geo.V * dt; tt += dt;
+  }
+  check('venting: time to atmosphere matches a direct integration', v.tVent, tt, 0.01);
+  truthy('venting: no vent valve gives no venting time', P.venting(Object.assign({}, s, { ventD: 0 }), geo) === null);
+}
+
 // Offline: sw.js is up to date with the site files
 {
   const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../tools/build-sw.js'), '--check']);

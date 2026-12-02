@@ -292,6 +292,8 @@
     renderIssues();
     $('#chart').innerHTML = Charts.pumpDown(res, state, { fmtP: fP, t });
     $('#chart-legend').innerHTML = Charts.legend(res, t);
+    renderComposition();
+    renderVent();
     $('#speed-chart').innerHTML = Charts.speedCurves(res, state, { t, P });
     $('#speed-legend').innerHTML = Charts.speedLegend(res, t);
     $('#speed-note').textContent = t('Pump: speed at its inlet from the speed curve, falling to zero at the ultimate pressure. Chamber: effective speed through the pumping line, S_eff = Q/p. Speed curves: {rough}; {hv}.', {
@@ -334,6 +336,64 @@
     const chip = $('#status-chip');
     chip.className = 'status-chip ' + lv;
     chip.textContent = t(lv === 'ok' ? 'OK' : lv === 'warn' ? 'Check' : 'Problem');
+  }
+
+  // ---------- Gas composition and venting ----------
+  const GAS_KEYS = ['H2O', 'H2', 'air', 'other'];
+  function renderComposition() {
+    $('#comp-chart').innerHTML = Charts.composition(res, state, { t });
+    $('#comp-legend').innerHTML = Charts.compositionLegend(t);
+    const c = res.compEval;
+    if (!c) { $('#comp-bar').innerHTML = ''; $('#comp-text').textContent = ''; return; }
+    const keys = GAS_KEYS.concat(c.frac.pump >= 0.005 ? ['pump'] : []);
+    const name = (k) => t(k === 'pump' ? 'Pump ultimate pressure' : Charts.GAS_NAMES[k]);
+    $('#comp-bar').innerHTML = keys.map((k) => `<span class="b-${k}" style="width:${(100 * c.frac[k]).toFixed(2)}%" title="${esc(name(k))}"></span>`).join('');
+    const pct = (v) => I18N.pct(fNum(100 * v, 0));
+    const list = keys.filter((k) => c.frac[k] >= 0.005).sort((a, b) => c.frac[b] - c.frac[a]).map((k) => `${name(k)} ${pct(c.frac[k])}`).join(' · ');
+    $('#comp-text').textContent = t('After {t} of pumping ({p}): {list}', { t: fTime(state.tEval), p: fP(c.p), list });
+  }
+
+  function renderVent() {
+    const v = res.vent;
+    if (!v) {
+      $('#vent-metrics').innerHTML = `<div class="metric"><div class="k">${esc(t('Venting time'))}</div><div class="v">—</div><div class="s">${esc(t('Enter a vent valve diameter.'))}</div></div>`;
+      $('#vent-chart').innerHTML = '';
+      return;
+    }
+    const items = [
+      metric('Time to atmosphere', fTime(v.tVent), t('through Ø{d}, {gas}', { d: fL(v.d), gas: t(Data.gas(state.ventGas).name) })),
+      metric('Time to 95 % of atmosphere', fTime(v.t95)),
+      metric('Choked flow until', fP(v.pc), t('after {t}', { t: fTime(v.tChoked) })),
+      metric('Initial vent flow', fQ(v.Q0), U.format('speed', v.Q0 / P.ATM, { digits: 1 }) + ' ' + t('at 1 atm')),
+    ];
+    $('#vent-metrics').innerHTML = items.map((m) => `<div class="metric ${m.lv || ''}"><div class="k">${esc(t(m.k))}</div><div class="v">${esc(m.v)}</div>${m.sub ? `<div class="s">${esc(m.sub)}</div>` : ''}</div>`).join('');
+    $('#vent-chart').innerHTML = Charts.venting(v, { t });
+  }
+
+  /** Pump-down curve with the partial pressures as CSV (SI units, dot decimals). */
+  function exportCsv() {
+    if (!res || !res.pd) { toast(t('Resolve the input errors before exporting.')); return; }
+    const pd = res.pd, c = res.comp;
+    const n = (v) => (isFinite(v) ? Number(v.toPrecision(6)).toString() : '');
+    const head = ['time_s', 'time_h', 'pressure_Pa', 'phase', 'p_H2O_Pa', 'p_H2_Pa', 'p_air_Pa', 'p_other_Pa'];
+    const unit = U.label('pressure');
+    if (unit !== 'Pa') head.splice(3, 0, 'pressure_' + unit.replace(/[^A-Za-z0-9]/g, ''));
+    const rows = [head.join(',')];
+    for (let i = 0; i < pd.t.length; i++) {
+      const r = [n(pd.t[i]), n(pd.t[i] / 3600), n(pd.p[i])];
+      if (unit !== 'Pa') r.push(n(U.toDisplay('pressure', pd.p[i])));
+      r.push(pd.phase[i] === 'hv' ? 'high-vacuum' : 'roughing');
+      for (const k of GAS_KEYS) r.push(c ? n(c.sp[k][i]) : '');
+      rows.push(r.join(','));
+    }
+    const blob = new Blob([rows.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pump-down-curve.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
   function curveLabel(mode) { return mode === 'flat' ? 'constant speed' : mode === 'sheet' ? 'from the data sheet' : 'typical for the pump type'; }
@@ -493,6 +553,7 @@
     };
     fill($('#wallMat'), Data.STRUCT, state.wallMat);
     fill($('#gas'), Data.GASES, state.gas);
+    fill($('#ventGas'), Data.GASES.filter((g) => ['air', 'N2', 'Ar', 'He', 'CO2'].includes(g.id)), state.ventGas);
     fill($('#roughType'), Data.ROUGH_PUMPS, state.roughType);
     fill($('#hvType'), Data.HV_PUMPS, state.hvType);
   }
@@ -580,6 +641,7 @@
       catch (err) { toast(t('Link updated in the address bar')); }
     });
     $('#print').addEventListener('click', () => { $('#steps-card').open = true; render(); setTimeout(() => window.print(), 50); });
+    $('#csv').addEventListener('click', exportCsv);
     $('#pdf').addEventListener('click', async () => {
       const b = $('#pdf');
       b.disabled = true;

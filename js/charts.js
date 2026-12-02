@@ -202,7 +202,82 @@
     return h;
   }
 
-  const Charts = { pumpDown, legend, rateOfRise, speedCurves, speedLegend };
+  const GAS_NAMES = { H2O: 'Water vapour', H2: 'Hydrogen', air: 'Air (N₂, O₂)', other: 'CO, CO₂, hydrocarbons' };
+
+  /** Partial pressures of the gases during the pump-down (log–log), with the total pressure. */
+  function composition(r, s, o) {
+    const U = root.Units, t = o.t, c = r.comp;
+    if (!c) return '';
+    const W = 720, Hh = 300, ml = 64, mr = 18, mt = 14, mb = 40;
+    const pw = W - ml - mr, ph = Hh - mt - mb;
+    const disp = (p) => U.toDisplay('pressure', p);
+    let tMax = Math.max(s.tEval * 1.6, (r.pd.tTarget || 0) * 1.6, 600);
+    tMax = Math.min(tMax, c.t[c.t.length - 1]);
+    const tMin = 1;
+    const idx = [];
+    for (let i = 0; i < c.t.length; i++) if (c.t[i] >= tMin && c.t[i] <= tMax) idx.push(i);
+    if (idx.length < 2) return '';
+    const pTot = idx.map((i) => disp(c.p[i]));
+    const yHi = Math.ceil(Math.log10(Math.max(...pTot)) + 0.05);
+    let yLo = Math.floor(Math.log10(Math.min(...pTot)) - 2);
+    if (yHi - yLo < 4) yLo = yHi - 4;
+    const xLo = Math.log10(tMin), xHi = Math.log10(tMax);
+    const X = (tt) => ml + (Math.log10(Math.max(tt, tMin)) - xLo) / (xHi - xLo) * pw;
+    const Y = (p) => mt + (yHi - Math.log10(Math.max(disp(p), Math.pow(10, yLo - 1)))) / (yHi - yLo) * ph;
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Gas composition during the pump-down'))}">`;
+    const step = yHi - yLo > 9 ? 2 : 1;
+    for (let e = yLo; e <= yHi; e++) {
+      const y = mt + (yHi - e) / (yHi - yLo) * ph;
+      svg += `<line class="grid" x1="${ml}" x2="${ml + pw}" y1="${y}" y2="${y}"/>`;
+      if ((e - yLo) % step === 0) svg += `<text class="tick" x="${ml - 6}" y="${y + 4}" text-anchor="end">${pow10(e)}</text>`;
+    }
+    for (const [tt, lab] of TIME_TICKS) {
+      if (tt < tMin || tt > tMax * 1.0001) continue;
+      const x = X(tt);
+      svg += `<line class="grid" x1="${x}" x2="${x}" y1="${mt}" y2="${mt + ph}"/><text class="tick" x="${x}" y="${mt + ph + 15}" text-anchor="middle">${esc(lab.replace(' d', ' ' + t('d')))}</text>`;
+    }
+    svg += `<rect class="frame" x="${ml}" y="${mt}" width="${pw}" height="${ph}"/>`;
+    svg += `<text class="axis-title" x="${ml + pw / 2}" y="${Hh - 4}" text-anchor="middle">${esc(t('Pumping time'))}</text>`;
+    svg += `<text class="axis-title" transform="translate(14 ${mt + ph / 2}) rotate(-90)" text-anchor="middle">${esc(t('Partial pressure'))} [${esc(U.label('pressure'))}]</text>`;
+    if (s.tEval >= tMin && s.tEval <= tMax) svg += `<line class="eval" x1="${X(s.tEval)}" x2="${X(s.tEval)}" y1="${mt}" y2="${mt + ph}"/>`;
+    svg += `<clipPath id="comp-clip"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath><g clip-path="url(#comp-clip)">`;
+    const line = (arr, cls) => `<polyline class="${cls}" points="${idx.map((i) => X(c.t[i]).toFixed(1) + ',' + Y(arr[i]).toFixed(1)).join(' ')}"/>`;
+    svg += line(c.p, 'curve total');
+    for (const k of ['air', 'H2O', 'H2', 'other']) if (Math.max(...idx.map((i) => c.sp[k][i])) > 0) svg += line(c.sp[k], 'curve sp-' + k);
+    return svg + '</g></svg>';
+  }
+
+  function compositionLegend(t) {
+    let h = `<span class="lk"><i class="k-total"></i>${esc(t('Total'))}</span>`;
+    for (const k of ['H2O', 'H2', 'air', 'other']) h += `<span class="lk"><i class="k-${k}"></i>${esc(t(GAS_NAMES[k]))}</span>`;
+    return h;
+  }
+
+  /** Venting to atmosphere: chamber pressure against time on linear axes. */
+  function venting(v, o) {
+    const U = root.Units, t = o.t;
+    const W = 560, Hh = 220, ml = 64, mr = 14, mt = 12, mb = 38;
+    const pw = W - ml - mr, ph = Hh - mt - mb;
+    const disp = (p) => U.toDisplay('pressure', p);
+    const nice = (x) => { const e = Math.pow(10, Math.floor(Math.log10(x))); const m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; };
+    const sc = v.tVent > 600 ? 60 : 1, tu = sc === 60 ? 'min' : 's';
+    const xs = nice(v.tVent / sc / 5), xHi = Math.ceil(v.tVent / sc / xs) * xs;
+    const pTop = disp(101325), ys = nice(pTop / 4), yHi = Math.ceil(pTop / ys) * ys;
+    const X = (tt) => ml + tt / sc / xHi * pw;
+    const Y = (p) => mt + (1 - disp(p) / yHi) * ph;
+    const num = (val, step) => U.fmtNumber(val, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Venting to atmosphere'))}">`;
+    for (let y = 0; y <= yHi + ys / 2; y += ys) svg += `<line class="grid" x1="${ml}" x2="${ml + pw}" y1="${mt + (1 - y / yHi) * ph}" y2="${mt + (1 - y / yHi) * ph}"/><text class="tick" x="${ml - 6}" y="${mt + (1 - y / yHi) * ph + 4}" text-anchor="end">${esc(num(y, ys))}</text>`;
+    for (let x = 0; x <= xHi + xs / 2; x += xs) svg += `<line class="grid" x1="${ml + x / xHi * pw}" x2="${ml + x / xHi * pw}" y1="${mt}" y2="${mt + ph}"/><text class="tick" x="${ml + x / xHi * pw}" y="${mt + ph + 15}" text-anchor="middle">${esc(num(x, xs))}</text>`;
+    svg += `<rect class="frame" x="${ml}" y="${mt}" width="${pw}" height="${ph}"/>`;
+    svg += `<text class="axis-title" x="${ml + pw / 2}" y="${Hh - 4}" text-anchor="middle">${esc(t('Venting time'))} [${tu}]</text>`;
+    svg += `<text class="axis-title" transform="translate(14 ${mt + ph / 2}) rotate(-90)" text-anchor="middle">${esc(t('Pressure'))} [${esc(U.label('pressure'))}]</text>`;
+    svg += `<line class="eval" x1="${X(v.tChoked)}" x2="${X(v.tChoked)}" y1="${mt}" y2="${mt + ph}"/><text class="mark-text" x="${X(v.tChoked) + 4}" y="${mt + ph - 6}">${esc(t('End of choked flow'))}</text>`;
+    svg += `<polyline class="curve vent" points="${v.curve.map(([tt, p]) => X(tt).toFixed(1) + ',' + Y(p).toFixed(1)).join(' ')}"/>`;
+    return svg + '</svg>';
+  }
+
+  const Charts = { pumpDown, legend, rateOfRise, speedCurves, speedLegend, composition, compositionLegend, venting, GAS_NAMES };
   if (typeof module !== 'undefined' && module.exports) module.exports = Charts;
   else root.Charts = Charts;
 })(typeof window !== 'undefined' ? window : globalThis);

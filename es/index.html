@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=8">
+  <link rel="stylesheet" href="../css/style.css?v=9">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Calculadora de cámaras de vacío</h1>
-        <p class="subtitle">Carga de gas · conductancia · evacuación · comprobación de pared · v1.3</p>
+        <p class="subtitle">Carga de gas · conductancia · evacuación · comprobación de pared · v1.4</p>
       </div>
     </div>
     <div class="toolbar">
@@ -146,6 +146,10 @@
           <label>Temperatura <span class="u" data-unit="temp"></span><input type="number" step="any" data-key="T" data-q="temp"></label>
           <label><span class="lt">Gas <span class="tip" tabindex="0" title="Gas usado para las conductancias, el recorrido libre medio y el régimen de flujo. La desgasificación de sistemas sin hornear es sobre todo vapor de agua; las fugas de aire son aire.">ⓘ</span></span>
             <select data-key="gas" id="gas"></select>
+          </label>
+          <label><span class="lt">Diámetro de la válvula de venteo <span class="tip" tabindex="0" title="Abertura más pequeña por la que la cámara se ventea de nuevo a presión atmosférica. Solo se usa para el tiempo de venteo; 0 lo oculta.">ⓘ</span></span> <span class="u" data-unit="length"></span><input type="number" step="any" min="0" data-key="ventD" data-q="length"></label>
+          <label><span class="lt">Gas de venteo <span class="tip" tabindex="0" title="Gas que entra al ventear, normalmente nitrógeno seco para que se adsorba menos vapor de agua en las paredes.">ⓘ</span></span>
+            <select data-key="ventGas" id="ventGas"></select>
           </label>
         </div>
         <p class="hint" id="range-hint"></p>
@@ -261,8 +265,16 @@
       <div class="card issues" id="issues" hidden></div>
 
       <div class="card">
-        <div class="card-head"><h2 id="chart-title">Curva de evacuación</h2><span class="legend-key" id="chart-legend"></span></div>
+        <div class="card-head"><h2 id="chart-title">Curva de evacuación</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Descargar la curva de evacuación con las presiones parciales como archivo CSV">CSV</button></div>
         <div class="drawing chart" id="chart"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Composición del gas durante la evacuación</h2><span class="legend-key" id="comp-legend"></span></div>
+        <div class="drawing chart" id="comp-chart"></div>
+        <div class="share-bar" id="comp-bar"></div>
+        <p class="card-note" id="comp-text"></p>
+        <p class="card-note">Composición típica de cada fuente: las superficies de metal, vidrio y cerámica sin hornear liberan sobre todo vapor de agua, los metales horneados sobre todo hidrógeno, los polímeros agua y vapores orgánicos; las fugas y la permeación aportan aire. Aquí todos los gases se bombean a la misma velocidad, mientras que las bombas reales difieren según el gas (las turbomoleculares y criogénicas bombean peor el hidrógeno, las criogénicas bombean el agua mucho más rápido). Un analizador de gases residuales muestra la composición real.</p>
       </div>
 
       <div class="grid-cards">
@@ -290,6 +302,12 @@
         <div class="card-head"><h2>Velocidad de bombeo frente a presión</h2><span class="legend-key" id="speed-legend"></span></div>
         <div class="drawing chart" id="speed-chart"></div>
         <p class="card-note" id="speed-note"></p>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Venteo a presión atmosférica</h2></div>
+        <div class="metrics" id="vent-metrics"></div>
+        <div class="drawing chart" id="vent-chart"></div>
+        <p class="card-note">Orificio ideal del diámetro de la válvula de venteo, alimentado a 1 atm: el flujo es crítico (sónico y constante) hasta que la cámara llega a media atmósfera aproximadamente, y después se frena. El gas de la cámara se toma a la temperatura de la pared. Las válvulas, filtros y líneas reales ventean más despacio. Un venteo rápido levanta partículas, puede dañar ventanas finas y filtros y debe limitarse con una bomba turbomolecular que aún gira.</p>
       </div>
       <div class="card">
         <div class="card-head"><h2>Selección de bombas</h2></div>
@@ -329,6 +347,7 @@
 <li><b>Evacuación.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), integrada con pasos exponenciales (7.4, 7.7); la velocidad cae como S₀·(1 − p_u/p) (7.8), el caudal se limita por el flujo bloqueado en la sección más estrecha de la línea, una bomba Roots opcional entra por debajo de su presión de arranque y la bomba de alto vacío a la presión de transferencia. La ley 1/t se extrapola con un aviso más allá de su validez de unas decenas de horas.</li>
 <li><b>Bombas.</b> Presiones últimas, rangos de trabajo y velocidades típicas de las tablas del capítulo 4; el rango de trabajo termina de 5 a 10 veces por encima de la presión última. Bomba primaria: S_b ≥ Q_max/p_b,max (ejercicios 4-3, 4-6).</li>
 <li><b>Curvas de velocidad y bridas (no del libro).</b> Por defecto cada bomba sigue una curva típica de su tipo, formas genéricas de las hojas de datos de los fabricantes: las turbobombas pierden velocidad por encima de unos 10⁻¹ Pa, las bombas de difusión se sobrecargan por encima de unos 10⁻¹ Pa y las bombas iónicas son más rápidas hacia 10⁻⁴ Pa. Puede elegir una velocidad constante o introducir la curva de la hoja de datos de su bomba. Las piezas con brida (KF, ISO-K/F, CF) se calculan como tubos del diámetro interior típico de la brida: brazos de codos y tes d + 25 mm, válvulas de compuerta 0,3·d + 45 mm entre caras, válvulas de ángulo como un codo con un giro brusco. Compruebe el diámetro interior y las longitudes de las piezas reales.</li>
+<li><b>Composición del gas y venteo (no del libro).</b> Cada fuente de gas tiene una composición típica: metales, vidrio y cerámica sin hornear 85 % vapor de agua, 5 % hidrógeno, 10 % CO, CO₂ e hidrocarburos; metales horneados 85 % hidrógeno; polímeros 70 % vapor de agua; fugas y permeación aire. Las presiones parciales siguen V·dp_i/dt = Q_i − S·p_i con la velocidad de la simulación de evacuación, igual para todos los gases. Venteo: flujo isentrópico por un orificio ideal desde 1 atm (coeficiente de descarga 1), crítico por debajo de la relación de presiones crítica (0,53 para el aire), con el gas de la cámara a la temperatura de la pared.</li>
 <li><b>Resistencia de la pared (no está en el libro).</b> Cilindros: pandeo elástico de Windenburg–Trilling con el límite de cilindro largo 2E/(1−ν²)·(t/D)³; esferas: 0,25·E·(t/Rₒ)², un límite inferior que, con el factor de seguridad por defecto 4, equivale a la presión admisible elástica de ASME VIII-1 UG-28(d); placas planas bajo 1 atm: fórmulas de Roark para placas rectangulares y circulares empotradas o simplemente apoyadas. Puertos, bridas, soldaduras y rigidizadores requieren una comprobación aparte según la norma de recipientes a presión aplicable.</li>
 <li><b>No incluido.</b> Mezclas de gases y presiones parciales, relación de compresión de turbobombas, picos de desorción durante el horneado, desgasificación limitada por difusión, fugas virtuales, conductancia de geometrías complejas (use un elemento de conductancia fija), transpiración térmica.</li>
 <li><b>Verificación con otras fuentes.</b> Además de los ejemplos del libro, las pruebas comparan la calculadora con valores estándar de manuales para aire a 20 °C (orificio 11,6 L/s por cm², tubo largo 12,1·d³/l, Poiseuille 135·d⁴·p̄/l, orificio estrangulado ≈ 20 L/s por cm²; d y l en cm, p̄ en mbar): todos coinciden dentro del 1 %. El pandeo de cilindros coincide dentro del 5 % con la fórmula de von Mises de la EN 13445-3. Desviación conocida: el factor de tubo corto 4d/(4d + 3l) del libro es hasta un 11 % mayor que los valores exactos de Clausing, por lo que las conductancias de tubos cortos son algo optimistas.</li>
@@ -346,7 +365,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Cerrar" aria-label="Cerrar">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Calculadora de cámaras de vacío</h2><p>Versión 1.3 · de E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Calculadora de cámaras de vacío</h2><p>Versión 1.4 · de E. Tozlu</p></div></div>
 <p>Una herramienta gratuita en el navegador para diseñar una cámara de vacío y su sistema de bombeo. Suma la carga de gas por desgasificación, permeación a través de juntas y fugas, calcula la conductancia de las líneas de bombeo y la velocidad de bombeo efectiva, simula la evacuación desde la atmósfera y comprueba las paredes frente al colapso. Todos los cálculos se hacen en su navegador.</p>
 <p>Las fórmulas, los datos de materiales y los ejemplos resueltos proceden del libro de texto <i>Vacuum Science and Technology</i> de Bart Suurmeijer, Theo Mulder y Jan Verhoeven; los números de ecuación del cálculo paso a paso remiten a él. La comprobación de paredes usa las fórmulas de placas de Roark y la fórmula de pandeo de Windenburg–Trilling. Sin relación ni respaldo de los autores ni de la editorial.</p>
 <p>Creado por E. Tozlu. Más herramientas y proyectos de ingeniería en <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -385,6 +404,8 @@
 </ul>
 <h3>Prueba de subida de presión</h3>
 <p>¿Ya tiene la cámara? Cierre la válvula hacia la bomba, anote la presión cada pocos minutos y pegue las lecturas en <b>Prueba de subida de presión</b>. Una subida en línea recta indica una fuga; una subida que se aplana, desgasificación. El diálogo da la tasa de fuga y la carga de gas.</p>
+<h3>¿Qué gas limita la presión?</h3>
+<p>El gráfico <b>Composición del gas</b> divide la presión en vapor de agua, hidrógeno, aire y otros gases. El vapor de agua suele limitar una cámara sin hornear, el hidrógeno una horneada y el aire una cámara con fugas o muchas juntas tóricas. <b>Venteo a presión atmosférica</b> da el tiempo de venteo por la válvula de venteo (su diámetro, en Presión y gas). <b>CSV</b>, sobre la curva de evacuación, descarga la curva con las presiones parciales para una hoja de cálculo.</p>
 <h3>Lecturas gratuitas para estudiantes</h3>
 <p>Todas las fuentes siguientes se pueden leer gratis en línea (en inglés) y están ordenadas, a grandes rasgos, de introductorias a avanzadas.</p>
 <ul class="reading">
@@ -454,16 +475,16 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=8"></script>
-  <script src="../js/i18n.js?v=8"></script>
-  <script src="../js/data.js?v=8"></script>
-  <script src="../js/physics.js?v=8"></script>
-  <script src="../js/presets.js?v=8"></script>
-  <script src="../js/steps.js?v=8"></script>
-  <script src="../js/drawing.js?v=8"></script>
-  <script src="../js/ror.js?v=8"></script>
-  <script src="../js/charts.js?v=8"></script>
-  <script src="../js/report.js?v=8"></script>
-  <script src="../js/app.js?v=8"></script>
+  <script src="../js/units.js?v=9"></script>
+  <script src="../js/i18n.js?v=9"></script>
+  <script src="../js/data.js?v=9"></script>
+  <script src="../js/physics.js?v=9"></script>
+  <script src="../js/presets.js?v=9"></script>
+  <script src="../js/steps.js?v=9"></script>
+  <script src="../js/drawing.js?v=9"></script>
+  <script src="../js/ror.js?v=9"></script>
+  <script src="../js/charts.js?v=9"></script>
+  <script src="../js/report.js?v=9"></script>
+  <script src="../js/app.js?v=9"></script>
 </body>
 </html>
