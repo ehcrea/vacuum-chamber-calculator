@@ -441,3 +441,24 @@ input, select, textarea { max-width: 100%; }
 /* Theme switch: square icon button with the icon exactly centred (same in every ehcrea
    calculator). ".toolbar .btn" padding must not apply to it, or the 16 px icon is pushed right. */
 .toolbar .btn-icon, #theme { width: 32px; height: 32px; padding: 0; display: inline-grid; place-items: center; }
+
+/* ---------- Rate-of-rise test ---------- */
+.ror { width: min(680px, calc(100vw - 32px)); }
+.ror h2 { margin-bottom: 8px; padding-right: 40px; }
+.ror .grid2 { margin: 10px 0; }
+.ror textarea { width: 100%; min-height: 150px; font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 7px; padding: 8px; resize: vertical; box-sizing: border-box; }
+.ror-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+.ror-out { margin-top: 12px; }
+.ror-out .drawing svg { max-height: 260px; }
+.ror-verdict { margin: 10px 0; padding: 10px 12px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); line-height: 1.5; }
+.ror-verdict.leak { border-color: var(--err); background: var(--err-bg); }
+.ror-verdict.outgassing { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 10%, transparent); }
+.ror-verdict.mixed { border-color: var(--warn); background: var(--warn-bg); }
+.ror-verdict b { display: block; margin-bottom: 2px; }
+svg .ror-line { fill: none; stroke: var(--text-3); stroke-width: 1.2; }
+svg .dot-reading { fill: var(--s1); stroke: var(--surface); stroke-width: 1.5; }
+svg .fit-early { stroke: var(--s4); stroke-width: 2; stroke-dasharray: 7 4; }
+svg .fit-late { stroke: var(--s2); stroke-width: 2; stroke-dasharray: 7 4; }
+.legend-key .k-reading { width: 8px !important; height: 8px !important; border: 0 !important; background: var(--s1); border-radius: 50%; }
+.legend-key .k-early { border-top: 2px dashed var(--s4) !important; }
+.legend-key .k-late { border-top: 2px dashed var(--s2) !important; }

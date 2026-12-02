@@ -264,6 +264,7 @@
     if ($('#steps-card').open) $('#steps').innerHTML = Steps.html(state, res, { t, fP, fQ, fS, fL, fNum, fTime, U });
     renderHints();
     renderLibs();
+    if ($('#ror').open) { $('#ror-V').value = fmtInput('volume', ror.V); renderRor(); }
   }
 
   function level() {
@@ -600,6 +601,92 @@
     $('#conv-note').textContent = notes[convFamily] ? t(notes[convFamily]) : '';
   }
 
+  // ---------- Rate-of-rise test ----------
+  const ROR_TIME = { s: 1, min: 60, h: 3600 };
+  let ror = { V: null, tu: 'min', pu: 'mbar', text: '' };
+  try { Object.assign(ror, JSON.parse(localStorage.getItem(APP + '.ror')) || {}); } catch (e) { /* storage unavailable */ }
+  const saveRor = () => { try { localStorage.setItem(APP + '.ror', JSON.stringify(ror)); } catch (e) { /* storage unavailable */ } };
+
+  function writeRorInputs() {
+    if (!(ror.V > 0) && res) ror.V = res.geo.V;
+    $('#ror-V').value = fmtInput('volume', ror.V);
+    $('#ror-tu').value = ror.tu;
+    $('#ror-pu').value = ror.pu;
+    $('#ror-data').value = ror.text;
+  }
+
+  function renderRor() {
+    const out = $('#ror-out');
+    const pts = RoR.parse(ror.text).map(([tt, p]) => [tt * ROR_TIME[ror.tu], U.convert('pressure', p, ror.pu, 'Pa')]);
+    if (!ror.text.trim()) { out.innerHTML = `<p class="hint">${esc(t('Paste or type the readings above, or load the example.'))}</p>`; return; }
+    const a = RoR.analyze(ror.V, pts);
+    if (a.error) {
+      const msg = { volume: 'Enter the closed volume.', points: 'Enter at least two readings.', time: 'The readings need increasing times.' }[a.error];
+      out.innerHTML = `<p class="hint">${esc(t(msg))}</p>`;
+      return;
+    }
+    const fQ2 = (q) => U.format('throughput', q);
+    const rate = (slope) => {
+      const v = U.convert('pressure', slope * 3600, 'Pa', ror.pu);
+      return (Math.abs(v) >= 1e4 || Math.abs(v) < 1e-2 ? U.sci(v) : fNum(v)) + ' ' + ror.pu.replace(' (micron)', '') + '/h';
+    };
+    const verdicts = {
+      leak: ['A leak dominates', 'The pressure rises in a straight line, so the gas comes from outside at a constant rate. Leak rate about {Q}. Find the leak with a helium leak detector.'],
+      outgassing: ['Outgassing dominates', 'The rise levels off: the gas comes from the surfaces (mostly water vapour) or from a trapped volume (virtual leak). Pump longer or bake out. A real leak is at most {Q}.'],
+      mixed: ['Outgassing and a leak', 'Outgassing at the start, then a steady rise. The leak is at most {Q}; the late rise still contains some outgassing. Repeat the test after a longer pumping time to separate the two.'],
+      none: ['No pressure rise', 'The pressure does not rise during the test: no measurable leak or outgassing at this gauge resolution. Test longer or use a more sensitive gauge.'],
+      few: ['Total gas load only', 'Two readings give the total gas load {Q}. Enter at least three readings to tell a leak from outgassing.'],
+    };
+    const [head, body] = verdicts[a.verdict];
+    let html = `<div class="ror-verdict ${a.verdict}"><b>${esc(t(head))}</b>${esc(t(body, { Q: fQ2(a.verdict === 'few' ? a.Qtotal : a.Qleak) }))}</div>`;
+    html += `<div class="card-head"><span class="legend-key"><span class="lk"><i class="k-reading"></i>${esc(t('Readings'))}</span>`;
+    if (a.n >= 3) html += `<span class="lk"><i class="k-early"></i>${esc(t('Early slope'))}</span><span class="lk"><i class="k-late"></i>${esc(t('Late slope'))}</span>`;
+    else html += `<span class="lk"><i class="k-late"></i>${esc(t('Slope'))}</span>`;
+    html += '</span></div>';
+    html += `<div class="drawing chart">${Charts.rateOfRise(a, { t, tScale: ROR_TIME[ror.tu], tUnit: ror.tu })}</div>`;
+    const rows = [
+      [t('Pressure rise'), `${U.format('pressure', a.pMin)} → ${U.format('pressure', a.pMax)} ${t('in {t}', { t: fTime(a.dur) })}`],
+      [t('Total gas load (V·Δp/Δt)'), fQ2(a.Qtotal)],
+      [t('Rise rate'), rate(a.all.slope)],
+    ];
+    if (a.n >= 3) {
+      rows.push([t('Gas load at the start (early slope)'), fQ2(a.Qstart)]);
+      rows.push([t('Leak rate, upper bound (late slope)'), fQ2(a.Qleak)]);
+      rows.push([t('Outgassing at the start of the test'), fQ2(a.Qoutg)]);
+      rows.push([t('Late / early slope'), isFinite(a.ratio) ? fNum(a.ratio, 2) : '—']);
+    }
+    if (res) {
+      rows.push([t('Design leak rate'), fQ2(state.leak || 0)]);
+      rows.push([t('Design gas load after {t}', { t: fTime(state.tEval) }), fQ2(res.loadsEval.total)]);
+      rows.push([t('Base pressure with this gas load'), fP(a.Qtotal / res.SeffMain + res.pumpMain.pu)]);
+    }
+    html += `<table class="data"><tbody>${rows.map(([k, v]) => `<tr><td class="left">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
+    const notes = [t('Q = V·dp/dt. A leak stays constant while the chamber is far below atmospheric pressure; outgassing slows down as the pressure builds up.')];
+    if (res) notes.push(t('Base pressure: total gas load divided by the effective speed of the current design ({S}), plus the ultimate pressure of the pump.', { S: fS(res.SeffMain) }));
+    if (a.nearAtm) notes.push(t('The pressure exceeds 10 % of an atmosphere: the leak rate falls as the chamber fills, so the straight-line test underestimates it.'));
+    notes.push(t('Pirani and other thermal gauges read differently for water vapour and air; use a capacitance gauge for accurate values.'));
+    html += notes.map((n) => `<p class="card-note">${esc(n)}</p>`).join('');
+    out.innerHTML = html;
+  }
+
+  function bindRor() {
+    const dlg = $('#ror');
+    const open = () => { writeRorInputs(); renderRor(); if (!dlg.open) dlg.showModal(); };
+    $('#ror-open').addEventListener('click', open);
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+    $('#ror-V').addEventListener('input', (e) => { const v = parseFloat(e.target.value); ror.V = isFinite(v) ? U.fromDisplay('volume', v) : null; saveRor(); renderRor(); });
+    $('#ror-useV').addEventListener('click', () => { if (res) { ror.V = res.geo.V; $('#ror-V').value = fmtInput('volume', ror.V); saveRor(); renderRor(); } });
+    $('#ror-tu').addEventListener('change', (e) => { ror.tu = e.target.value; saveRor(); renderRor(); });
+    $('#ror-pu').addEventListener('change', (e) => { ror.pu = e.target.value; saveRor(); renderRor(); });
+    $('#ror-data').addEventListener('input', (e) => { ror.text = e.target.value; saveRor(); renderRor(); });
+    $('#ror-example').addEventListener('click', () => {
+      const ex = RoR.example();
+      ror = { V: ex.V, tu: ex.unit, pu: 'Pa', text: ex.rows.map(([tt, p]) => `${tt}\t${p}`).join('\n') };
+      writeRorInputs(); saveRor(); renderRor();
+    });
+    $('#ror-clear').addEventListener('click', () => { ror.text = ''; $('#ror-data').value = ''; saveRor(); renderRor(); $('#ror-data').focus(); });
+  }
+
   // ---------- State sharing ----------
   function encodeState() {
     const json = JSON.stringify(state);
@@ -638,6 +725,7 @@
     writeInputs();
     bindForm();
     bindToolbar();
+    bindRor();
     $('#steps-card').addEventListener('toggle', () => { if (res) render(); });
     render();
   }

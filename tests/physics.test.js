@@ -137,6 +137,30 @@ for (const p of Pr.PRESETS) {
   truthy(`preset ${p.id}: in a menu group, no design errors`, Pr.GROUPS.some((g) => g.id === p.group) && r.ok);
 }
 
+// Rate-of-rise test
+{
+  const R = require(path.join(__dirname, '../js/ror.js'));
+  const lin = R.analyze(0.1, [0, 60, 120, 180, 240].map((t) => [t, 1e-3 + 1e-4 * t]));
+  truthy('rate of rise: straight rise is a leak', lin.verdict === 'leak');
+  check('rate of rise: leak Q = V·dp/dt [Pa·m³/s]', lin.Qleak, 1e-5, 1e-6);
+  const sat = R.analyze(0.1, [0, 60, 120, 180, 300, 600, 900].map((t) => [t, 1 + 5 * (1 - Math.exp(-t / 120))]));
+  truthy('rate of rise: levelling-off rise is outgassing', sat.verdict === 'outgassing');
+  const ex = R.example();
+  const mix = R.analyze(ex.V, ex.rows.map(([m, p]) => [m * 60, p]));
+  truthy('rate of rise: example (leak + outgassing) is mixed', mix.verdict === 'mixed');
+  truthy(`rate of rise: leak upper bound ${mix.Qleak.toExponential(2)} ≥ true leak 5e-5`, mix.Qleak >= 5e-5 && mix.Qleak < 2e-4);
+  truthy('rate of rise: flat readings show no rise', R.analyze(0.1, [[0, 1], [60, 1], [120, 1]]).verdict === 'none');
+  truthy('rate of rise: two readings give the total only', R.analyze(0.1, [[0, 1], [60, 2]]).verdict === 'few');
+  const parsed = R.parse('time p\n0\t1,5e-3\n1;2.0e-3\n2,3\n# note\n3 4');
+  truthy('rate of rise: parses tabs, semicolons, decimal commas, skips headers', JSON.stringify(parsed) === '[[0,0.0015],[1,0.002],[2,3],[3,4]]');
+}
+
+// Offline: sw.js is up to date with the site files
+{
+  const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, '../tools/build-sw.js'), '--check']);
+  truthy('sw.js is up to date (node tools/build-sw.js)', r.status === 0);
+}
+
 // Translations: every UI string has 5 languages
 try {
   const I = require(path.join(__dirname, '../js/i18n.js'));

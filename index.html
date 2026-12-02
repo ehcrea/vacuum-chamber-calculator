@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="css/style.css?v=6">
+  <link rel="stylesheet" href="css/style.css?v=7">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vacuum Chamber Calculator</h1>
-        <p class="subtitle">Gas load · conductance · pump-down · wall check · v1.1</p>
+        <p class="subtitle">Gas load · conductance · pump-down · wall check · v1.2</p>
       </div>
     </div>
     <div class="toolbar">
@@ -83,6 +83,7 @@
         <select id="lang" aria-label="Language"></select>
       </label>
       <button type="button" class="btn" id="converter-open" title="Open the unit converter">Unit converter</button>
+      <button type="button" class="btn" id="ror-open" title="Analyse a pressure-rise test: leak or outgassing?">Rate-of-rise test</button>
       <button type="button" class="btn" id="share" title="Copy a link containing this design">Copy link</button>
       <button type="button" class="btn" id="pdf" title="Download a PDF design report">PDF report</button>
       <button type="button" class="btn" id="print" title="Print this page">Print</button>
@@ -317,7 +318,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Close" aria-label="Close">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuum Chamber Calculator</h2><p>Version 1.1 · by E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuum Chamber Calculator</h2><p>Version 1.2 · by E. Tozlu</p></div></div>
 <p>A free, browser-based tool for designing a vacuum chamber and its pumping system. It adds up the gas load from outgassing, permeation through seals and leaks, calculates the conductance of the pumping lines and the effective pumping speed, simulates the pump-down from atmosphere and checks the walls against collapse. All calculations run in your browser.</p>
 <p>The formulas, material data and worked examples come from the textbook <i>Vacuum Science and Technology</i> by Bart Suurmeijer, Theo Mulder and Jan Verhoeven; equation numbers in the step-by-step calculation refer to it. The wall check uses Roark's plate formulas and the Windenburg–Trilling buckling formula. Not affiliated with or endorsed by the authors or publisher.</p>
 <p>Made by E. Tozlu. More engineering tools and projects at <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -354,6 +355,8 @@
 <li><b>Pumping lines</b> lists every element; the limiting element is highlighted. <b>Pump selection</b> marks the pump types that suit the target; click a row to use one.</li>
 <li><b>Step-by-step calculation</b> writes out all formulas with their equation numbers. <b>Copy link</b> saves the design in a link; <b>PDF report</b> creates a printable report.</li>
 </ul>
+<h3>Rate-of-rise test</h3>
+<p>Already have a chamber? Close the valve to the pump, note the pressure every few minutes and paste the readings into <b>Rate-of-rise test</b>. A straight rise means a leak, a rise that levels off means outgassing; the dialog gives the leak rate and the gas load.</p>
 <h3>Free reading for students</h3>
 <p>All sources below are free to read online (in English) and are listed roughly from introductory to advanced.</p>
 <ul class="reading">
@@ -389,17 +392,50 @@
     <p class="hint" id="conv-note"></p>
   </dialog>
 
+  <dialog class="about ror" id="ror" aria-labelledby="ror-title">
+    <form method="dialog"><button class="btn btn-icon about-close" title="Close" aria-label="Close">✕</button></form>
+    <h2 id="ror-title">Rate-of-rise test</h2>
+    <p class="hint">Close the valve to the pump and read the chamber pressure at intervals. A leak makes the pressure rise in a straight line; outgassing (mostly water vapour) makes the rise level off.</p>
+    <div class="grid2">
+      <label><span class="lt">Closed volume <span class="tip" tabindex="0" title="Chamber plus the line up to the closed valve. Starts with the volume of the current design.">ⓘ</span></span> <span class="u" data-unit="volume"></span><input type="number" step="any" min="0" id="ror-V"></label>
+      <label>Time unit
+        <select id="ror-tu">
+          <option value="s">s</option>
+          <option value="min">min</option>
+          <option value="h">h</option>
+        </select>
+      </label>
+      <label><span class="lt">Pressure unit of the readings <span class="tip" tabindex="0" title="The unit your gauge shows. mTorr is the same as micron (µm Hg).">ⓘ</span></span>
+        <select id="ror-pu">
+          <option value="Pa">Pa</option>
+          <option value="mbar">mbar</option>
+          <option value="Torr">Torr</option>
+          <option value="mTorr (micron)">mTorr (micron)</option>
+        </select>
+      </label>
+    </div>
+    <label for="ror-data" id="ror-data-label">Readings: time and pressure, one pair per line</label>
+    <textarea id="ror-data" spellcheck="false" placeholder="0   1.2e-3&#10;5   4.0e-3&#10;10  6.9e-3"></textarea>
+    <div class="ror-tools">
+      <button type="button" class="btn btn-small" id="ror-useV" title="Use the volume of the current design">Design volume</button>
+      <button type="button" class="btn btn-small" id="ror-example">Load example readings</button>
+      <button type="button" class="btn btn-small" id="ror-clear">Clear</button>
+    </div>
+    <div class="ror-out" id="ror-out" aria-live="polite"></div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="js/units.js?v=6"></script>
-  <script src="js/i18n.js?v=6"></script>
-  <script src="js/data.js?v=6"></script>
-  <script src="js/physics.js?v=6"></script>
-  <script src="js/presets.js?v=6"></script>
-  <script src="js/steps.js?v=6"></script>
-  <script src="js/drawing.js?v=6"></script>
-  <script src="js/charts.js?v=6"></script>
-  <script src="js/report.js?v=6"></script>
-  <script src="js/app.js?v=6"></script>
+  <script src="js/units.js?v=7"></script>
+  <script src="js/i18n.js?v=7"></script>
+  <script src="js/data.js?v=7"></script>
+  <script src="js/physics.js?v=7"></script>
+  <script src="js/presets.js?v=7"></script>
+  <script src="js/steps.js?v=7"></script>
+  <script src="js/drawing.js?v=7"></script>
+  <script src="js/ror.js?v=7"></script>
+  <script src="js/charts.js?v=7"></script>
+  <script src="js/report.js?v=7"></script>
+  <script src="js/app.js?v=7"></script>
 </body>
 </html>

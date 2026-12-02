@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=6">
+  <link rel="stylesheet" href="../css/style.css?v=7">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vakuumkammer-Rechner</h1>
-        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.1</p>
+        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.2</p>
       </div>
     </div>
     <div class="toolbar">
@@ -83,6 +83,7 @@
         <select id="lang" aria-label="Sprache"></select>
       </label>
       <button type="button" class="btn" id="converter-open" title="Einheitenumrechner öffnen">Einheitenumrechner</button>
+      <button type="button" class="btn" id="ror-open" title="Druckanstiegstest auswerten: Leck oder Ausgasung?">Druckanstiegstest</button>
       <button type="button" class="btn" id="share" title="Link mit dieser Auslegung kopieren">Link kopieren</button>
       <button type="button" class="btn" id="pdf" title="PDF-Auslegungsbericht herunterladen">PDF-Bericht</button>
       <button type="button" class="btn" id="print" title="Diese Seite drucken">Drucken</button>
@@ -317,7 +318,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Schließen" aria-label="Schließen">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.1 · von E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.2 · von E. Tozlu</p></div></div>
 <p>Ein kostenloses Browser-Werkzeug zur Auslegung einer Vakuumkammer und ihres Pumpsystems. Es summiert die Gaslast aus Ausgasung, Permeation durch Dichtungen und Lecks, berechnet den Leitwert der Pumpleitungen und das effektive Saugvermögen, simuliert das Auspumpen ab Atmosphäre und prüft die Wände gegen Einbeulen. Alle Berechnungen laufen in Ihrem Browser.</p>
 <p>Formeln, Werkstoffdaten und Rechenbeispiele stammen aus dem Lehrbuch <i>Vacuum Science and Technology</i> von Bart Suurmeijer, Theo Mulder und Jan Verhoeven; die Gleichungsnummern der Schritt-für-Schritt-Berechnung beziehen sich darauf. Die Wandprüfung verwendet die Plattenformeln nach Roark und die Beulformel nach Windenburg–Trilling. Keine Verbindung zu oder Empfehlung durch die Autoren oder den Verlag.</p>
 <p>Erstellt von E. Tozlu. Weitere Engineering-Werkzeuge und Projekte auf <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -354,6 +355,8 @@
 <li><b>Pumpleitungen</b> listet jedes Element; das begrenzende ist hervorgehoben. <b>Pumpenauswahl</b> markiert die passenden Pumpentypen; ein Klick auf eine Zeile übernimmt sie.</li>
 <li><b>Schritt-für-Schritt-Berechnung</b> zeigt alle Formeln mit Gleichungsnummern. <b>Link kopieren</b> speichert die Auslegung in einem Link; <b>PDF-Bericht</b> erstellt einen druckbaren Bericht.</li>
 </ul>
+<h3>Druckanstiegstest</h3>
+<p>Die Kammer gibt es schon? Schließen Sie das Ventil zur Pumpe, notieren Sie den Druck alle paar Minuten und fügen Sie die Messwerte in <b>Druckanstiegstest</b> ein. Ein geradliniger Anstieg bedeutet ein Leck, ein abflachender Anstieg Ausgasung; der Dialog liefert Leckrate und Gaslast.</p>
 <h3>Kostenlose Lektüre für Studierende</h3>
 <p>Alle folgenden Quellen sind online frei lesbar (auf Englisch) und grob von einführend bis vertiefend geordnet.</p>
 <ul class="reading">
@@ -389,17 +392,50 @@
     <p class="hint" id="conv-note"></p>
   </dialog>
 
+  <dialog class="about ror" id="ror" aria-labelledby="ror-title">
+    <form method="dialog"><button class="btn btn-icon about-close" title="Schließen" aria-label="Schließen">✕</button></form>
+    <h2 id="ror-title">Druckanstiegstest</h2>
+    <p class="hint">Schließen Sie das Ventil zur Pumpe und lesen Sie den Kammerdruck in Abständen ab. Ein Leck lässt den Druck geradlinig ansteigen; bei Ausgasung (meist Wasserdampf) flacht der Anstieg ab.</p>
+    <div class="grid2">
+      <label><span class="lt">Abgeschlossenes Volumen <span class="tip" tabindex="0" title="Kammer plus Leitung bis zum geschlossenen Ventil. Vorbelegt mit dem Volumen der aktuellen Auslegung.">ⓘ</span></span> <span class="u" data-unit="volume"></span><input type="number" step="any" min="0" id="ror-V"></label>
+      <label>Zeiteinheit
+        <select id="ror-tu">
+          <option value="s">s</option>
+          <option value="min">min</option>
+          <option value="h">h</option>
+        </select>
+      </label>
+      <label><span class="lt">Druckeinheit der Messwerte <span class="tip" tabindex="0" title="Die Einheit, die Ihr Messgerät anzeigt. mTorr entspricht Micron (µm Hg).">ⓘ</span></span>
+        <select id="ror-pu">
+          <option value="Pa">Pa</option>
+          <option value="mbar">mbar</option>
+          <option value="Torr">Torr</option>
+          <option value="mTorr (micron)">mTorr (micron)</option>
+        </select>
+      </label>
+    </div>
+    <label for="ror-data" id="ror-data-label">Messwerte: Zeit und Druck, ein Paar pro Zeile</label>
+    <textarea id="ror-data" spellcheck="false" placeholder="0   1.2e-3&#10;5   4.0e-3&#10;10  6.9e-3"></textarea>
+    <div class="ror-tools">
+      <button type="button" class="btn btn-small" id="ror-useV" title="Volumen der aktuellen Auslegung verwenden">Auslegungsvolumen</button>
+      <button type="button" class="btn btn-small" id="ror-example">Beispielmesswerte laden</button>
+      <button type="button" class="btn btn-small" id="ror-clear">Leeren</button>
+    </div>
+    <div class="ror-out" id="ror-out" aria-live="polite"></div>
+  </dialog>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=6"></script>
-  <script src="../js/i18n.js?v=6"></script>
-  <script src="../js/data.js?v=6"></script>
-  <script src="../js/physics.js?v=6"></script>
-  <script src="../js/presets.js?v=6"></script>
-  <script src="../js/steps.js?v=6"></script>
-  <script src="../js/drawing.js?v=6"></script>
-  <script src="../js/charts.js?v=6"></script>
-  <script src="../js/report.js?v=6"></script>
-  <script src="../js/app.js?v=6"></script>
+  <script src="../js/units.js?v=7"></script>
+  <script src="../js/i18n.js?v=7"></script>
+  <script src="../js/data.js?v=7"></script>
+  <script src="../js/physics.js?v=7"></script>
+  <script src="../js/presets.js?v=7"></script>
+  <script src="../js/steps.js?v=7"></script>
+  <script src="../js/drawing.js?v=7"></script>
+  <script src="../js/ror.js?v=7"></script>
+  <script src="../js/charts.js?v=7"></script>
+  <script src="../js/report.js?v=7"></script>
+  <script src="../js/app.js?v=7"></script>
 </body>
 </html>

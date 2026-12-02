@@ -94,7 +94,41 @@
     return h;
   }
 
-  const Charts = { pumpDown, legend };
+  /** Rate-of-rise test: readings and the early/late fitted lines on linear axes. */
+  function rateOfRise(a, o) {
+    const U = root.Units, t = o.t;
+    const W = 560, Hh = 240, ml = 64, mr = 14, mt = 12, mb = 38;
+    const pw = W - ml - mr, ph = Hh - mt - mb;
+    const disp = (p) => U.toDisplay('pressure', p);
+    const tx = (s) => s / o.tScale;
+    const t0 = tx(a.pts[0][0]), t1 = tx(a.pts[a.pts.length - 1][0]);
+    const nice = (x) => { const e = Math.pow(10, Math.floor(Math.log10(x))); const m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; };
+    const xs = nice((t1 - t0) / 5 || 1), xLo = Math.floor(t0 / xs) * xs, xHi = Math.ceil(t1 / xs) * xs || xs;
+    const ys0 = a.pts.map((q) => disp(q[1]));
+    const lo = Math.min(...ys0), hi = Math.max(...ys0);
+    const ys = nice((hi - lo) / 4 || hi || 1), yLo = Math.max(0, Math.floor(lo / ys) * ys), yHi = Math.max(Math.ceil(hi / ys) * ys, yLo + ys);
+    const X = (v) => ml + (v - xLo) / (xHi - xLo) * pw;
+    const Y = (v) => mt + (yHi - v) / (yHi - yLo) * ph;
+    const num = (v, step) => U.fmtNumber(v, Math.max(0, -Math.floor(Math.log10(step) + 1e-9)));
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Rate-of-rise test'))}">`;
+    for (let v = yLo; v <= yHi + ys / 2; v += ys) svg += `<line class="grid" x1="${ml}" x2="${ml + pw}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${ml - 6}" y="${Y(v) + 4}" text-anchor="end">${esc(num(v, ys))}</text>`;
+    for (let v = xLo; v <= xHi + xs / 2; v += xs) svg += `<line class="grid" x1="${X(v)}" x2="${X(v)}" y1="${mt}" y2="${mt + ph}"/><text class="tick" x="${X(v)}" y="${mt + ph + 15}" text-anchor="middle">${esc(num(v, xs))}</text>`;
+    svg += `<rect class="frame" x="${ml}" y="${mt}" width="${pw}" height="${ph}"/>`;
+    svg += `<text class="axis-title" x="${ml + pw / 2}" y="${Hh - 4}" text-anchor="middle">${esc(t('Time after closing the valve'))} [${esc(o.tUnit)}]</text>`;
+    svg += `<text class="axis-title" transform="translate(14 ${mt + ph / 2}) rotate(-90)" text-anchor="middle">${esc(t('Pressure'))} [${esc(U.label('pressure'))}]</text>`;
+    const line = (f, cls) => {
+      const p0 = disp(f.intercept + f.slope * f.t0), p1 = disp(f.intercept + f.slope * f.t1);
+      return `<line class="${cls}" x1="${X(tx(f.t0))}" y1="${Y(p0)}" x2="${X(tx(f.t1))}" y2="${Y(p1)}"/>`;
+    };
+    svg += `<clipPath id="ror-clip"><rect x="${ml}" y="${mt}" width="${pw}" height="${ph}"/></clipPath><g clip-path="url(#ror-clip)">`;
+    if (a.n >= 3) svg += line(a.early, 'fit-early') + line(a.late, 'fit-late');
+    else svg += line(a.all, 'fit-late');
+    svg += `<polyline class="ror-line" points="${a.pts.map((q) => X(tx(q[0])).toFixed(1) + ',' + Y(disp(q[1])).toFixed(1)).join(' ')}"/>`;
+    svg += a.pts.map((q) => `<circle class="dot-reading" cx="${X(tx(q[0])).toFixed(1)}" cy="${Y(disp(q[1])).toFixed(1)}" r="3.5"/>`).join('');
+    return svg + '</g></svg>';
+  }
+
+  const Charts = { pumpDown, legend, rateOfRise };
   if (typeof module !== 'undefined' && module.exports) module.exports = Charts;
   else root.Charts = Charts;
 })(typeof window !== 'undefined' ? window : globalThis);

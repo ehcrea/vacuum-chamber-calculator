@@ -20,6 +20,7 @@ A free, browser-based tool for designing a vacuum chamber and its pumping system
   - Pressure-vs-time chart, time to reach the target and base pressure.
 - **Design checks**: required pumping speed, backing pump size, crossover pressure, choked flow and pump range.
 - **Wall strength**: plate stress and deflection (Roark), shell buckling (Windenburg–Trilling) and the minimum wall thickness.
+- **Rate-of-rise test** for an existing chamber: paste the pressure readings taken after closing the valve to the pump. The calculator fits the early and late slope and tells a leak (straight rise) from outgassing (a rise that levels off). It gives the total gas load V·dp/dt, an upper bound for the leak rate and the base pressure this gas load gives with the current design.
 - **Free reading list for students** in the Help dialog: free vacuum handbooks (Leybold, Pfeiffer), CERN Accelerator School lectures on gas flow, outgassing and pumping, and NASA's shell-buckling guideline.
 - **Step-by-step calculation** with equation numbers, pump-line schematic, and gas, material and seal libraries.
 - **Interface**:
@@ -86,6 +87,7 @@ Each language has its own page (`/`, `/de/`, `/nl/`, `/tr/`, `/es/`) so search e
 ```bash
 node tools/build-pages.js
 ```
+
 
 ## License
 
