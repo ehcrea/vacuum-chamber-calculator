@@ -227,6 +227,23 @@ for (const p of Pr.PRESETS) {
   truthy('sw.js is up to date (node tools/build-sw.js)', r.status === 0);
 }
 
+// Animation: values at a moment, the explanation that goes with it, particle count
+{
+  const Pl = require('../js/player.js');
+  const U = require('../js/units.js');
+  const s = Pr.clone(Pr.DEFAULTS), r = P.analyze(s);
+  const e = Pl.sampleAt(r, s.tEval);
+  truthy('player: pressure at the pumping time matches the result', Math.abs(e.p / r.pEval - 1) < 0.01);
+  truthy('player: gas fractions add up to 1', Math.abs(e.frac.air + e.frac.H2O + e.frac.H2 + e.frac.other - 1) < 1e-9);
+  truthy('player: air through the seals limits the default chamber', Pl.story(e, 700, r.pd.tCross) === 'air');
+  const st = (id, tt) => { const x = Pr.clone(Pr.PRESETS.find((p) => p.id === id).state), q = P.analyze(x); return Pl.story(Pl.sampleAt(q, tt || x.tEval), 700, q.pd.tCross); };
+  truthy('player: hydrogen limits the baked UHV sphere', st('uhv') === 'H2');
+  truthy('player: water vapour limits the load-lock', st('loadlock') === 'H2O');
+  truthy('player: starts in viscous roughing', Pl.story(Pl.sampleAt(r, 1), 1e-5, r.pd.tCross) === 'viscous');
+  truthy('player: fewer particles at lower pressure', Pl.count(1e5) > Pl.count(1) && Pl.count(1) > Pl.count(1e-5) && Pl.count(1e-12) >= 4);
+  truthy('mean free path units', /nm$/.test(U.freePath(6.6e-8)) && /mm$/.test(U.freePath(0.0067)) && /km$/.test(U.freePath(6700)));
+}
+
 // Translations: every UI string has 5 languages
 try {
   const I = require(path.join(__dirname, '../js/i18n.js'));
@@ -242,7 +259,7 @@ try {
   // every t('…') call and every design-check text in the sources is in the dictionary
   const fs = require('fs');
   const keys = new Set();
-  for (const f of ['app.js', 'steps.js', 'charts.js', 'drawing.js', 'report.js', 'physics.js']) {
+  for (const f of ['app.js', 'steps.js', 'charts.js', 'drawing.js', 'report.js', 'physics.js', 'player.js', 'learn.js', 'cursor.js']) {
     const src = fs.readFileSync(path.join(__dirname, '../js', f), 'utf8');
     for (const m of src.matchAll(/\bt\(\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(m[1].replace(/\\'/g, "'"));
     for (const m of src.matchAll(/add\('\w+', '((?:[^'\\]|\\.)*)'/g)) keys.add(m[1]);
@@ -250,6 +267,13 @@ try {
   for (const list of [Data.GASES, Data.OUTGASSING, Data.SEALS, Data.ROUGH_PUMPS, Data.HV_PUMPS, Data.STRUCT, Data.RANGES, Pr.PRESETS, Pr.GROUPS]) for (const x of list) { keys.add(x.name); if (x.note) keys.add(x.note); }
   for (const x of Data.FLANGE_STDS) { keys.add(x.name); keys.add(x.seal); }
   for (const x of Data.FLANGE_PARTS) keys.add(x.name);
+  // texts of the page itself and of the animation and lessons
+  const page = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+  const learn = page.slice(page.indexOf('<section class="learn"'), page.indexOf('<footer'));
+  for (const m of learn.matchAll(/>([^<>]*[A-Za-z][^<>]*)</g)) keys.add(m[1].trim());
+  for (const m of fs.readFileSync(path.join(__dirname, '../js/player.js'), 'utf8').matchAll(/^    \w+: '((?:[^'\\]|\\.)*)',$/gm)) keys.add(m[1]);
+  for (const m of fs.readFileSync(path.join(__dirname, '../js/learn.js'), 'utf8').matchAll(/\[[\de-]+, '([A-Z][^']+)'\]/g)) keys.add(m[1]);
+  for (const k of ['Correct.', 'Not quite, try again.', 'Play', 'Pause']) keys.add(k);
   const notDict = [...keys].filter((k) => !I.has(k));
   truthy(`i18n: all ${keys.size} source strings in the dictionary (${notDict.length} missing)`, notDict.length === 0);
   if (notDict.length) console.log(notDict);

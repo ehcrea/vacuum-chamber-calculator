@@ -393,7 +393,7 @@ svg .dot-eval { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
 svg .mark-text { fill: var(--text-2); font-size: 11.5px; }
 svg .mark-text.strong, svg .small.strong { fill: var(--text); font-weight: 600; }
 .legend-key .lk { display: inline-flex; align-items: center; gap: 5px; margin-left: 10px; }
-.legend-key .lk i { display: inline-block; width: 14px; height: 0; border-top: 2.4px solid; }
+.legend-key .lk i { display: inline-block; width: 14px; height: 0; border-top-width: 2.4px; border-top-style: solid; }
 .legend-key .k-rough { border-color: var(--s2); }
 .legend-key .k-hv { border-color: var(--s1); }
 .legend-key .k-target { border-top: 1.5px dashed var(--ok) !important; }
@@ -491,3 +491,122 @@ svg .curve.vent { stroke: var(--s3); }
 .share-bar .b-pump { background: var(--border-strong); }
 .card-head .btn-small { margin-left: auto; }
 #vent-metrics { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); margin-bottom: 10px; }
+
+/* ---------- v1.5: examples, section links, pressure scale ---------- */
+.starter { display: flex; align-items: center; gap: 14px; padding: 14px 20px 0; min-width: 0; }
+.starter h2 { flex: none; }
+.starters { display: flex; gap: 8px; overflow-x: auto; flex: 1; min-width: 0; min-height: 56px; padding: 2px 2px 6px; scrollbar-width: thin; }
+.starters button {
+  font: inherit; color: var(--text); text-align: left; flex: none; display: flex; align-items: center; gap: 8px; max-width: 250px;
+  padding: 6px 12px 6px 6px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); cursor: pointer; transition: border-color .15s, transform .15s;
+}
+.starters button:hover { border-color: var(--accent); transform: translateY(-1px); }
+.starters button.on { border-color: var(--accent); background: var(--accent-soft); }
+.starters svg { width: 40px; height: 33px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.starters b { display: block; font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.starters small { display: block; font-size: 11.5px; color: var(--text-3); line-height: 1.3; }
+.starter-learn { flex: none; max-width: 100%; height: auto; min-height: 32px; }
+.sections {
+  position: sticky; top: var(--top, 0px); z-index: 5; display: flex; gap: 2px; overflow-x: auto; margin: -8px 0 -6px; padding: 8px 0;
+  background: var(--bg); scrollbar-width: none;
+}
+.sections button { font: inherit; font-size: 13px; font-weight: 500; flex: none; padding: 5px 11px; border: 0; border-radius: 99px; background: transparent; color: var(--text-2); cursor: pointer; }
+.sections button:hover { background: var(--surface-2); color: var(--text); }
+.sections button[aria-current] { background: var(--accent-soft); color: var(--accent); }
+.card, .learn { scroll-margin-top: calc(var(--top, 0px) + 54px); }
+.card:focus, .learn:focus { outline: none; }
+.scale { position: relative; flex: 1 0 100%; padding-top: 12px; }
+.scale-ranges { display: flex; gap: 2px; }
+.scale-ranges span { font-size: 11px; line-height: 20px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; border-radius: 4px; background: var(--surface-2); color: var(--text-3); }
+.scale-ranges .on { background: color-mix(in srgb, var(--accent) 32%, var(--surface)); color: var(--text); font-weight: 600; }
+.scale-now { position: absolute; top: 2px; width: 0; height: 0; margin-left: -7px; border: 7px solid transparent; border-top: 9px solid var(--accent); transition: left .6s cubic-bezier(.2,.8,.2,1); }
+.scale-target { position: absolute; top: 8px; bottom: -4px; border-left: 2px dashed var(--ok); margin-left: -1px; transition: left .6s; }
+
+/* ---------- Watch the pump-down ---------- */
+.scene { position: relative; }
+.scene .drawing svg { display: block; width: 100%; height: auto; max-height: none; }
+.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.legend-key.dots .lk i { width: 8px; height: 8px; border-width: 4px; border-style: solid; border-radius: 50%; }
+.player { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.player .btn { display: inline-flex; align-items: center; gap: 8px; min-width: 96px; justify-content: center; }
+.player .btn i { width: 0; height: 0; border-left: 10px solid currentColor; border-top: 6px solid transparent; border-bottom: 6px solid transparent; }
+.player .btn.on i { width: 9px; height: 11px; border: solid currentColor; border-width: 0 3px; }
+input[type="range"] { width: 100%; min-width: 0; height: 24px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+input[type="range"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.play-read { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px 16px; margin: 12px 0 0; }
+.play-read dt { font-size: 12px; color: var(--text-3); }
+.play-read dd { margin: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.play-story { margin: 12px 0 14px; padding: 10px 12px; min-height: 60px; border-radius: 8px; background: var(--surface-2); line-height: 1.45; }
+.chart-hint { margin: 6px 0 0; }
+.table-wrap + .card-note, table.data + .card-note { margin: 10px 0 0; }
+svg .cursor line, svg .hover line { stroke: var(--text); stroke-width: 1.2; opacity: .55; }
+svg .hover line { opacity: .35; }
+svg .cursor circle { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
+svg .hover circle { fill: var(--surface); stroke: var(--text); stroke-width: 2; }
+.chart { cursor: crosshair; } #speed-chart, #vent-chart { cursor: default; }
+#sec-gas, .card:has(> #chart) { position: relative; }
+.chart-tip {
+  position: absolute; z-index: 4; pointer-events: none; display: grid; grid-template-columns: auto auto; gap: 2px 12px; padding: 8px 10px; font-size: 12px;
+  border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: 0 6px 20px rgba(0,0,0,.18); font-variant-numeric: tabular-nums;
+}
+.chart-tip[hidden] { display: none; }
+.chart-tip b { grid-column: 1 / -1; }
+.chart-tip span { color: var(--text-2); } .chart-tip i { font-style: normal; font-weight: 600; text-align: right; }
+.chart-tip [class^="g-"]::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--c); }
+.g-H2O { --c: var(--s1); } .g-H2 { --c: var(--s3); } .g-air { --c: var(--s2); } .g-other { --c: var(--s4); }
+svg.schem .pipe.backing { stroke: var(--s2); stroke-dasharray: 5 4; }
+svg.schem .iso path { fill: var(--surface); stroke: var(--text-3); stroke-width: 1.8; stroke-linejoin: round; transition: fill .3s, stroke .3s; }
+svg.schem .iso.open path { fill: var(--ok); stroke: var(--ok); }
+svg.schem .gauge { fill: var(--surface); stroke: var(--metal-edge); stroke-width: 2; }
+svg.schem .gauge-tick { stroke: var(--text-3); stroke-width: 1.2; }
+svg.schem .needle { stroke: var(--err); stroke-width: 2.4; stroke-linecap: round; }
+svg.schem .hub { fill: var(--text-2); }
+svg.schem .pump-mark { stroke-width: 2; stroke-linecap: round; }
+svg.schem [data-gauge-text] { font-size: 15px; }
+svg.schem.compact .small { font-size: 12.5px; } svg.schem.compact .lbl { font-size: 14px; }
+
+/* ---------- How vacuum works ---------- */
+.learn { padding: 0 20px 20px; }
+.lesson-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 4px 0 16px; padding: 2px; scrollbar-width: thin; }
+.lesson-tabs button { font: inherit; font-size: 13px; font-weight: 500; flex: none; padding: 7px 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text-2); cursor: pointer; }
+.lesson-tabs button:hover { background: var(--surface-2); }
+.lesson-tabs button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+.lesson-tabs button.done::after { content: ' ✓'; color: var(--ok); font-weight: 700; }
+.lesson { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.lesson[hidden] { display: none; }
+.lesson-pic .viz { display: block; width: 100%; height: auto; aspect-ratio: 460 / 210; border-radius: 8px; background: var(--surface-2); margin-bottom: 12px; }
+.lesson-pic .viz svg { display: block; width: 100%; height: auto; }
+.lesson-pic label { grid-template-columns: 1fr; }
+.lesson-read { margin: 8px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; min-height: 41px; }
+.lesson-text h3 { margin: 0 0 6px; font-size: 18px; }
+.lesson-text p { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: var(--text-2); max-width: 60ch; }
+.lesson-more { margin-bottom: 14px; }
+.quiz { padding-top: 14px; border-top: 1px solid var(--border); }
+.quiz-a { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.quiz-a .btn { height: auto; min-height: 34px; padding: 6px 12px; text-align: left; }
+.quiz-a .right { border-color: var(--ok); color: var(--ok); } .quiz-a .wrong { border-color: var(--err); color: var(--err); }
+.lesson-text .quiz-out { margin: 8px 0 0; min-height: 23px; font-weight: 600; }
+.lesson-foot { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-size: 12px; color: var(--text-3); }
+.lesson-meter { flex: 0 1 220px; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.lesson-meter i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .5s; }
+.viz .rng { fill: var(--accent); opacity: .22; } .viz .rng.on { opacity: 1; }
+.viz .pin { fill: var(--text); } .viz .viz-big { fill: var(--text); font-size: 19px; font-weight: 600; }
+.viz .ch { fill: var(--accent-soft); stroke: var(--metal-edge); stroke-width: 2; } .viz .elem { fill: var(--metal); stroke: var(--metal-edge); }
+.viz .pump { fill: var(--surface); stroke: var(--s1); stroke-width: 2.5; } .viz .lbl { fill: var(--text); font-size: 13px; font-weight: 600; }
+.viz .bar-bg { fill: var(--border); } .viz .bar { fill: var(--s1); } .viz .axis-l { fill: none; stroke: var(--text-3); }
+
+/* Hairlines drawn by the cells, so that an incomplete last row has no grey block. */
+.metrics { gap: 0; background: var(--surface); }
+.metric { box-shadow: -1px -1px 0 0 var(--border); }
+.drawing + .card-note:not(.chart-hint) { margin-top: 8px; }
+@media (max-width: 1000px) { .starter { flex-wrap: wrap; } .starters { flex: 1 0 100%; order: 3; } .starter-learn { margin-left: auto; } }
+@media (max-width: 760px) { .lesson { grid-template-columns: 1fr; gap: 16px; } }
+@media (max-width: 640px) {
+  .starter { padding: 14px 16px 0; gap: 8px; } .starter-learn { margin-left: 0; }
+  .learn { padding: 0 16px 16px; }
+  .play-read { grid-template-columns: 1fr 1fr; }
+  .scale-ranges span { font-size: 0; min-width: 0; padding: 0; height: 20px; } /* the range is named above */
+}
+@media (prefers-reduced-motion: reduce) { .scale-now, .scale-target, .lesson-meter i, .starters button, svg.schem .iso path { transition: none; } }
+@media (prefers-reduced-motion: no-preference) { .play-story.in { animation: story .35s ease-out; } @keyframes story { from { opacity: .2; transform: translateY(4px); } } }
+@media print { .starter, .sections, .learn, .player, .chart-hint, .chart-tip, .scene canvas, svg .cursor { display: none; } }

@@ -76,6 +76,12 @@
       const s = PQ[q] || opts.sci ? Units.sci(d, opts.digits || 2) : Units.fmtNumber(d, opts.digits);
       return s + unit;
     },
+    /** Mean free path in a readable unit, from nm to km (always SI). */
+    freePath(v) {
+      const [f, u] = v < 1e-6 ? [1e9, 'nm'] : v < 1e-3 ? [1e6, 'µm'] : v < 1 ? [1e3, 'mm'] : v < 1e3 ? [1, 'm'] : [1e-3, 'km'];
+      const x = v * f;
+      return Units.fmtNumber(x, x >= 100 ? 0 : x >= 10 ? 1 : 2) + ' ' + u;
+    },
     /** "3.2·10⁻⁶"; plain numbers between 0.01 and 10 000. */
     sci(v, digits = 2) {
       if (!isFinite(v)) return v > 0 ? '∞' : '—';

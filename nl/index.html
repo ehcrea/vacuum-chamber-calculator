@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=9">
+  <link rel="stylesheet" href="../css/style.css?v=10">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vacuümkamer-calculator</h1>
-        <p class="subtitle">Gaslast · geleiding · afpompen · wandcontrole · v1.4</p>
+        <p class="subtitle">Gaslast · geleiding · afpompen · wandcontrole · v1.5</p>
       </div>
     </div>
     <div class="toolbar">
@@ -94,6 +94,12 @@
       </button>
     </div>
   </header>
+
+  <section class="starter" aria-label="Begin met een voorbeeld">
+    <h2>Begin met een voorbeeld</h2>
+    <div class="starters" id="starters" data-i18n-skip></div>
+    <button type="button" class="btn starter-learn" data-go="learn">Nieuw in de vacuümtechniek? Zes korte lessen</button>
+  </section>
 
   <main class="layout">
     <!-- ================= INPUTS ================= -->
@@ -251,25 +257,52 @@
     </form>
 
     <!-- ================= RESULTS ================= -->
-    <section class="results" aria-live="polite">
+    <section class="results">
+      <nav class="sections" aria-label="Onderdelen">
+        <button type="button" data-go="hero">Overzicht</button>
+        <button type="button" data-go="sec-watch">Afpompen</button>
+        <button type="button" data-go="sec-gas">Gas</button>
+        <button type="button" data-go="sec-results">Resultaten</button>
+        <button type="button" data-go="sec-pumps">Pompen</button>
+        <button type="button" data-go="sec-wall">Wand</button>
+        <button type="button" data-go="steps-card">Berekening</button>
+        <button type="button" data-go="learn">Leren</button>
+      </nav>
       <div class="card hero" id="hero">
-        <div class="hero-main">
+        <div class="hero-main" aria-live="polite">
           <div class="hero-label" id="hero-label">Druk na de pomptijd</div>
           <div class="hero-value" id="hero-value">—</div>
           <div class="hero-sub" id="hero-sub"></div>
         </div>
         <dl class="hero-side" id="hero-side"></dl>
         <div class="status-chip" id="status-chip"></div>
+        <div class="scale">
+          <div class="scale-ranges" id="scale-ranges"></div>
+          <i class="scale-target" id="scale-target"></i><i class="scale-now" id="scale-now"></i>
+        </div>
       </div>
 
       <div class="card issues" id="issues" hidden></div>
 
-      <div class="card">
-        <div class="card-head"><h2 id="chart-title">Afpompcurve</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Afpompcurve met de partiële drukken als CSV-bestand downloaden">CSV</button></div>
-        <div class="drawing chart" id="chart"></div>
+      <div class="card" id="sec-watch">
+        <div class="card-head"><h2>Bekijk het afpompen</h2><span class="legend-key dots"><span class="lk"><i class="k-air"></i>Lucht (N₂, O₂)</span><span class="lk"><i class="k-H2O"></i>Waterdamp</span><span class="lk"><i class="k-H2"></i>Waterstof</span><span class="lk"><i class="k-other"></i>CO, CO₂, koolwaterstoffen</span></span></div>
+        <div class="scene" id="scene"><div class="drawing" id="schematic"></div><canvas id="particles" aria-hidden="true"></canvas></div>
+        <div class="player">
+          <button type="button" class="btn btn-primary" id="play"><i aria-hidden="true"></i><span>Afspelen</span></button>
+          <input type="range" id="play-time" min="0" max="1000" value="1000" aria-label="Pomptijd">
+        </div>
+        <dl class="play-read" id="play-read"></dl>
+        <p class="play-story" id="play-story"></p>
+        <p class="card-note">De stippen tonen hoe het gas ijler wordt, niet op schaal. De getallen zijn de berekende waarden op dat moment.</p>
       </div>
 
       <div class="card">
+        <div class="card-head"><h2 id="chart-title">Afpompcurve</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Afpompcurve met de partiële drukken als CSV-bestand downloaden">CSV</button></div>
+        <div class="drawing chart" id="chart"></div>
+        <p class="card-note chart-hint">Wijs de curve aan om waarden af te lezen; klik om de animatie daarheen te verplaatsen.</p>
+      </div>
+
+      <div class="card" id="sec-gas">
         <div class="card-head"><h2>Gassamenstelling tijdens het afpompen</h2><span class="legend-key" id="comp-legend"></span></div>
         <div class="drawing chart" id="comp-chart"></div>
         <div class="share-bar" id="comp-bar"></div>
@@ -279,16 +312,18 @@
 
       <div class="grid-cards">
         <div class="card">
-          <div class="card-head"><h2>Vacuümsysteem</h2></div>
-          <div class="drawing" id="schematic"></div>
-        </div>
-        <div class="card">
           <div class="card-head"><h2>Gaslast op de pomptijd</h2></div>
           <div id="loads"></div>
         </div>
+        <div class="card">
+          <div class="card-head"><h2>Beluchten tot atmosfeerdruk</h2></div>
+          <div class="metrics" id="vent-metrics"></div>
+          <div class="drawing chart" id="vent-chart"></div>
+          <p class="card-note">Ideale opening met de diameter van de beluchtingsklep, gevoed vanuit 1 atm: de stroming is gesmoord (geluidssnelheid, constant) tot de kamer ongeveer een halve atmosfeer bereikt en wordt daarna trager. Het gas in de kamer heeft de wandtemperatuur. Echte kleppen, filters en leidingen beluchten langzamer. Snel beluchten doet deeltjes opwaaien, kan dunne vensters en filters beschadigen en moet worden beperkt bij een turbopomp die nog draait.</p>
+        </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sec-results">
         <h2>Resultaten</h2>
         <div class="metrics" id="metrics"></div>
       </div>
@@ -303,19 +338,13 @@
         <div class="drawing chart" id="speed-chart"></div>
         <p class="card-note" id="speed-note"></p>
       </div>
-      <div class="card">
-        <div class="card-head"><h2>Beluchten tot atmosfeerdruk</h2></div>
-        <div class="metrics" id="vent-metrics"></div>
-        <div class="drawing chart" id="vent-chart"></div>
-        <p class="card-note">Ideale opening met de diameter van de beluchtingsklep, gevoed vanuit 1 atm: de stroming is gesmoord (geluidssnelheid, constant) tot de kamer ongeveer een halve atmosfeer bereikt en wordt daarna trager. Het gas in de kamer heeft de wandtemperatuur. Echte kleppen, filters en leidingen beluchten langzamer. Snel beluchten doet deeltjes opwaaien, kan dunne vensters en filters beschadigen en moet worden beperkt bij een turbopomp die nog draait.</p>
-      </div>
-      <div class="card">
+      <div class="card" id="sec-pumps">
         <div class="card-head"><h2>Pompkeuze</h2></div>
         <p class="card-note">Pomptypes waarvan het werkgebied de beoogde druk dekt (tabellen hoofdstuk 4). Het werkgebied eindigt 5 tot 10 keer boven de einddruk.</p>
         <div class="table-wrap" id="pump-table"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sec-wall">
         <div class="card-head"><h2>Wandsterkte onder atmosferische druk</h2><span class="badge" id="struct-badge"></span></div>
         <div class="table-wrap" id="struct-table"></div>
       </div>
@@ -349,12 +378,94 @@
 <li><b>Snelheidscurves en flenzen (niet uit het boek).</b> Standaard volgt elke pomp een typische curve voor zijn type, algemene vormen uit datasheets van fabrikanten: turbopompen verliezen snelheid boven ongeveer 10⁻¹ Pa, diffusiepompen raken overbelast boven ongeveer 10⁻¹ Pa, ionenpompen zijn het snelst rond 10⁻⁴ Pa. U kunt een constante snelheid kiezen of de curve uit de datasheet van uw pomp invoeren. Flensonderdelen (KF, ISO-K/F, CF) worden berekend als buizen met de typische binnendiameter van de flens: benen van bochten en T-stukken d + 25 mm, schuifafsluiters 0,3·d + 45 mm inbouwlengte, hoekkleppen als een bocht met een scherpe hoek. Controleer de binnendiameter en lengtes van de werkelijke onderdelen.</li>
 <li><b>Gassamenstelling en beluchten (niet uit het boek).</b> Elke gasbron heeft een typische samenstelling: niet-uitgestookte metalen, glas en keramiek 85 % waterdamp, 5 % waterstof, 10 % CO, CO₂ en koolwaterstoffen; uitgestookte metalen 85 % waterstof; polymeren 70 % waterdamp; lekken en permeatie lucht. De partiële drukken volgen V·dp_i/dt = Q_i − S·p_i met de snelheid van de afpompsimulatie, gelijk voor alle gassen. Beluchten: isentrope stroming door een ideale opening vanuit 1 atm (uitstroomcoëfficiënt 1), gesmoord onder de kritische drukverhouding (0,53 voor lucht), met het gas in de kamer op wandtemperatuur.</li>
 <li><b>Wandsterkte (niet in het boek).</b> Cilinders: elastische knik volgens Windenburg–Trilling met de grens voor lange cilinders 2E/(1−ν²)·(t/D)³; bollen: 0,25·E·(t/Rₒ)², een ondergrens die met de standaardveiligheidsfactor 4 gelijk is aan de elastische toelaatbare druk volgens ASME VIII-1 UG-28(d); vlakke platen onder 1 atm: formules van Roark voor ingeklemde of vrij opgelegde rechthoekige en ronde platen. Aansluitingen, flenzen, lassen en verstijvingen vragen een aparte toets aan de geldende drukvatnorm.</li>
-<li><b>Niet inbegrepen.</b> Gasmengsels en partiaaldrukken, compressieverhouding van turbopompen, desorptiepieken bij uitstoken, diffusiebegrensde ontgassing, virtuele lekken, geleiding van complexe geometrieën (gebruik een element met vaste geleiding), thermische transpiratie.</li>
+<li><b>Niet inbegrepen.</b> Verschillende pompsnelheden per gas, compressieverhouding van turbopompen, desorptiepieken bij uitstoken, diffusiebegrensde ontgassing, virtuele lekken, geleiding van complexe geometrieën (gebruik een element met vaste geleiding), thermische transpiratie.</li>
 <li><b>Controle met andere bronnen.</b> Naast de voorbeelden uit het boek vergelijken de tests de calculator met standaardwaarden uit handboeken voor lucht bij 20 °C (opening 11,6 L/s per cm², lange buis 12,1·d³/l, Poiseuille 135·d⁴·p̄/l, gesmoorde opening ≈ 20 L/s per cm²; d en l in cm, p̄ in mbar): alle komen binnen 1 % overeen. Cilinderknik komt binnen 5 % overeen met de formule van von Mises uit EN 13445-3. Bekende afwijking: de korte-buisfactor 4d/(4d + 3l) van het boek ligt tot ongeveer 11 % boven de exacte Clausing-waarden, dus geleidingen van korte buizen zijn iets optimistisch.</li>
 </ul><!--/i18n:notes--></div>
       </details>
     </section>
   </main>
+
+  <section class="learn" id="learn" aria-labelledby="learn-title">
+    <div class="card">
+      <div class="card-head"><h2 id="learn-title">Hoe vacuüm werkt</h2><button type="button" class="btn btn-small" id="lesson-pause" hidden>Pauze</button></div>
+      <p class="card-note">Zes lessen van één minuut. Beweeg de schuiven en probeer dan de vraag.</p>
+      <div class="lesson-tabs" id="lesson-tabs" role="tablist" aria-label="Lessen"><button type="button" role="tab" id="tab-scale" aria-controls="lesson-scale" data-tab="scale" aria-selected="true">De drukschaal</button><button type="button" role="tab" id="tab-flow" aria-controls="lesson-flow" data-tab="flow" aria-selected="false">Twee soorten stroming</button><button type="button" role="tab" id="tab-line" aria-controls="lesson-line" data-tab="line" aria-selected="false">De leiding beperkt de pomp</button><button type="button" role="tab" id="tab-outgas" aria-controls="lesson-outgas" data-tab="outgas" aria-selected="false">Wanden geven gas af</button><button type="button" role="tab" id="tab-seals" aria-controls="lesson-seals" data-tab="seals" aria-selected="false">Rubber laat lucht door</button><button type="button" role="tab" id="tab-leak" aria-controls="lesson-leak" data-tab="leak" aria-selected="false">Lek of ontgassing?</button></div>
+      <article class="lesson" role="tabpanel" id="lesson-scale" data-lesson="scale" aria-labelledby="tab-scale">
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Druk<input type="range" data-val="scale" min="-5" max="10" step="0.1" value="-5"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>De drukschaal</h3>
+          <p>Een vacuüm is nooit leeg. Elke macht van tien lager blijft een tiende van het gas over, en toch bevat elke kubieke centimeter bij 10⁻⁸ Pa nog ongeveer twee miljoen moleculen.</p>
+          <div class="quiz"><b>De druk daalt met een factor 1000. Wat gebeurt er met de gemiddelde vrije weglengte?</b><div class="quiz-a"><button type="button" class="btn" data-right>Die wordt 1000 keer langer</button><button type="button" class="btn">Die blijft gelijk</button><button type="button" class="btn">Die wordt 1000 keer korter</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-flow" data-lesson="flow" aria-labelledby="tab-flow" hidden>
+        <div class="lesson-pic">
+          <canvas class="viz" width="460" height="210" aria-hidden="true"></canvas>
+          <label>Druk<input type="range" data-val="flow" min="-3" max="3" step="0.1" value="3"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Twee soorten stroming</h3>
+          <p>Bij hoge druk botsen moleculen vooral met elkaar en stromen ze als een vloeistof. Bij lage druk komen ze elkaar nauwelijks tegen: ze vliegen van wand naar wand en bereiken de pomp alleen bij toeval. Het Knudsengetal, gemiddelde vrije weglengte gedeeld door buisdiameter, zegt welk geval geldt.</p>
+          <div class="quiz"><b>Kan een pomp bij moleculaire stroming moleculen uit de kamer zuigen?</b><div class="quiz-a"><button type="button" class="btn">Ja, een sterkere pomp trekt harder</button><button type="button" class="btn" data-right>Nee, ze moeten er zelf in terechtkomen</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-line" data-lesson="line" aria-labelledby="tab-line" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Diameter<input type="range" data-val="line" min="16" max="200" step="1" value="40"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>De leiding beperkt de pomp</h3>
+          <p>Een pompleiding remt een pomp zoals een smalle deur een menigte. Bij moleculaire stroming groeit de geleiding van een lange buis met de derde macht van de diameter en daalt ze met de lengte.</p>
+          <div class="quiz"><b>Je pomp zit achter een lange, smalle buis. Wat helpt meer?</b><div class="quiz-a"><button type="button" class="btn">Een twee keer zo snelle pomp</button><button type="button" class="btn" data-right>Een twee keer zo wijde buis</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-outgas" data-lesson="outgas" aria-labelledby="tab-outgas" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Pomptijd<input type="range" data-val="outgas" min="0" max="4" step="0.05" value="1"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Wanden geven gas af</h3>
+          <p>Elk oppervlak draagt een dun laagje water dat langzaam loslaat. De snelheid daalt ongeveer met 1/t: tien keer langer pompen laat ongeveer tien keer minder gas over. Uitstoken bij 150 tot 250 °C doet in een dag of twee wat anders maanden zou duren.</p>
+          <div class="quiz"><b>Na 10 h houden de wanden de druk op 10⁻⁵ Pa. Wanneer bereikt die 10⁻⁶ Pa?</b><div class="quiz-a"><button type="button" class="btn">Na ongeveer 11 h</button><button type="button" class="btn">Na ongeveer 20 h</button><button type="button" class="btn" data-right>Na ongeveer 100 h</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-seals" data-lesson="seals" aria-labelledby="tab-seals" hidden>
+        <div class="lesson-pic">
+          <canvas class="viz" width="460" height="210" aria-hidden="true"></canvas>
+          <div class="seg seg-wide" role="radiogroup" aria-label="Afdichting"><button type="button" role="radio" aria-checked="true" data-seal="single">Eén O-ring</button><button type="button" role="radio" aria-checked="false" data-seal="double">Twee, ertussen gepompt</button><button type="button" role="radio" aria-checked="false" data-seal="metal">Metalen pakking</button></div>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Rubber laat lucht door</h3>
+          <p>Een O-ring van elastomeer is niet gasdicht. Lucht lost op in het rubber, kruipt erdoorheen en komt aan de vacuümkant weer vrij, zolang de kamer bestaat. Een tweede ring met een afgepompte tussenruimte, of een metalen pakking, houdt bijna alles tegen.</p>
+          <div class="quiz"><b>Raakt de lucht die door een O-ring komt op als je lang genoeg pompt?</b><div class="quiz-a"><button type="button" class="btn">Ja, na een paar dagen</button><button type="button" class="btn" data-right>Nee, die blijft komen</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-leak" data-lesson="leak" aria-labelledby="tab-leak" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Aandeel van het lek<input type="range" data-val="leak" min="0" max="100" step="1" value="0"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Lek of ontgassing?</h3>
+          <p>Sluit de klep naar de pomp en kijk hoe de druk stijgt. Gas uit de wanden komt eerst snel en vlakt dan af. Een lek gaat in een rechte lijn door.</p>
+          <button type="button" class="btn lesson-more" id="lesson-ror">Test je eigen metingen</button>
+          <div class="quiz"><b>De druk stijgt een uur lang in een kaarsrechte lijn. Wat vermoed je eerst?</b><div class="quiz-a"><button type="button" class="btn" data-right>Een lek</button><button type="button" class="btn">Ontgassende wanden</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <div class="lesson-foot"><div class="lesson-meter"><i id="lesson-bar"></i></div><span id="lesson-progress"></span></div>
+    </div>
+  </section>
 
   <footer class="site-footer">
     <span>© 2026 E. Tozlu</span>
@@ -365,7 +476,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Sluiten" aria-label="Sluiten">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuümkamer-calculator</h2><p>Versie 1.4 · door E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuümkamer-calculator</h2><p>Versie 1.5 · door E. Tozlu</p></div></div>
 <p>Een gratis browsertool voor het ontwerpen van een vacuümkamer en het pompsysteem. De tool telt de gaslast op uit ontgassing, permeatie door afdichtingen en lekken, berekent de geleiding van de pompleidingen en de effectieve pompsnelheid, simuleert het afpompen vanaf atmosfeer en controleert de wanden op bezwijken. Alle berekeningen draaien in uw browser.</p>
 <p>De formules, materiaalgegevens en uitgewerkte voorbeelden komen uit het leerboek <i>Vacuum Science and Technology</i> van Bart Suurmeijer, Theo Mulder en Jan Verhoeven; de vergelijkingsnummers in de stapsgewijze berekening verwijzen daarnaar. De wandcontrole gebruikt de plaatformules van Roark en de knikformule van Windenburg–Trilling. Niet gelieerd aan of goedgekeurd door de auteurs of de uitgever.</p>
 <p>Gemaakt door E. Tozlu. Meer engineeringtools en projecten op <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -418,7 +529,7 @@
 <li><a href="https://etd.gsfc.nasa.gov/capabilities/outgassing-database/" target="_blank" rel="noopener">NASA – Outgassing Data for Selecting Spacecraft Materials</a>: gratis doorzoekbare database met duizenden materialen (lijmen, elastomeren, kunststoffen, tapes, kabels), getest volgens ASTM E595. Vermeld worden TML (totaal massaverlies, %) en CVCM (condenseerbare vluchtige stoffen, %) – screeningswaarden voor de materiaalkeuze; het zijn geen ontgassingssnelheden en ze kunnen niet direct in de calculator worden ingevoerd.</li>
 <li><a href="https://arxiv.org/abs/2006.01574" target="_blank" rel="noopener">V. Baglin – Cryopumping and Vacuum Systems</a>: college van de CERN Accelerator School (2020): vang- en cryopompen, toegepast op een groot echt systeem (LHC).</li>
 <li><a href="https://ntrs.nasa.gov/citations/20205011530" target="_blank" rel="noopener">NASA SP-8007 – Buckling of Thin-Walled Circular Cylinders (2020)</a>: NASA-ontwerprichtlijn voor schaalknik en reductiefactoren; achtergrond bij de wandsterktecontrole.</li>
-<li>Korte definities op Wikipedia: <a href="https://en.wikipedia.org/wiki/Vacuum" target="_blank" rel="noopener">Vacuum</a>, <a href="https://en.wikipedia.org/wiki/Mean_free_path" target="_blank" rel="noopener">Gemiddelde vrije weglengte</a>, <a href="https://en.wikipedia.org/wiki/Knudsen_number" target="_blank" rel="noopener">Knudsen number</a>, <a href="https://en.wikipedia.org/wiki/Free_molecular_flow" target="_blank" rel="noopener">Free molecular flow</a>, <a href="https://en.wikipedia.org/wiki/Outgassing" target="_blank" rel="noopener">Outgassing</a>, <a href="https://en.wikipedia.org/wiki/Vacuum_pump" target="_blank" rel="noopener">Vacuum pump</a>, <a href="https://en.wikipedia.org/wiki/Ultra-high_vacuum" target="_blank" rel="noopener">Ultrahoog vacuüm</a>.</li>
+<li>Korte definities op Wikipedia: <a href="https://en.wikipedia.org/wiki/Vacuum" target="_blank" rel="noopener">Vacuüm</a>, <a href="https://en.wikipedia.org/wiki/Mean_free_path" target="_blank" rel="noopener">Gemiddelde vrije weglengte</a>, <a href="https://en.wikipedia.org/wiki/Knudsen_number" target="_blank" rel="noopener">Knudsen number</a>, <a href="https://en.wikipedia.org/wiki/Free_molecular_flow" target="_blank" rel="noopener">Free molecular flow</a>, <a href="https://en.wikipedia.org/wiki/Outgassing" target="_blank" rel="noopener">Ontgassing</a>, <a href="https://en.wikipedia.org/wiki/Vacuum_pump" target="_blank" rel="noopener">Vacuum pump</a>, <a href="https://en.wikipedia.org/wiki/Ultra-high_vacuum" target="_blank" rel="noopener">Ultrahoog vacuüm</a>.</li>
 </ul>
 <p class="about-meta">De links verwijzen naar externe websites; de inhoud valt onder de verantwoordelijkheid van de auteurs.</p>
 <p class="about-meta">Drukken kunnen in Pa, mbar of Torr worden getoond; debiet en ontgassing volgen die keuze.</p><!--/i18n:help--></div>
@@ -431,7 +542,7 @@
       <button type="button" role="radio" data-family="pressure" aria-checked="true">Druk</button>
       <button type="button" role="radio" data-family="throughput" aria-checked="false">Throughput</button>
       <button type="button" role="radio" data-family="speed" aria-checked="false">Pompsnelheid</button>
-      <button type="button" role="radio" data-family="outg" aria-checked="false">Outgassing</button>
+      <button type="button" role="radio" data-family="outg" aria-checked="false">Ontgassing</button>
       <button type="button" role="radio" data-family="length" aria-checked="false">Lengte</button>
       <button type="button" role="radio" data-family="temp" aria-checked="false">Temperatuur</button>
       <button type="button" role="radio" data-family="volume" aria-checked="false">Volume</button>
@@ -475,16 +586,19 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=9"></script>
-  <script src="../js/i18n.js?v=9"></script>
-  <script src="../js/data.js?v=9"></script>
-  <script src="../js/physics.js?v=9"></script>
-  <script src="../js/presets.js?v=9"></script>
-  <script src="../js/steps.js?v=9"></script>
-  <script src="../js/drawing.js?v=9"></script>
-  <script src="../js/ror.js?v=9"></script>
-  <script src="../js/charts.js?v=9"></script>
-  <script src="../js/report.js?v=9"></script>
-  <script src="../js/app.js?v=9"></script>
+  <script src="../js/units.js?v=10"></script>
+  <script src="../js/i18n.js?v=10"></script>
+  <script src="../js/data.js?v=10"></script>
+  <script src="../js/physics.js?v=10"></script>
+  <script src="../js/presets.js?v=10"></script>
+  <script src="../js/steps.js?v=10"></script>
+  <script src="../js/drawing.js?v=10"></script>
+  <script src="../js/ror.js?v=10"></script>
+  <script src="../js/charts.js?v=10"></script>
+  <script src="../js/cursor.js?v=10"></script>
+  <script src="../js/player.js?v=10"></script>
+  <script src="../js/learn.js?v=10"></script>
+  <script src="../js/report.js?v=10"></script>
+  <script src="../js/app.js?v=10"></script>
 </body>
 </html>

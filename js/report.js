@@ -190,7 +190,7 @@
     const html = document.documentElement;
     const prev = html.getAttribute('data-theme');
     html.setAttribute('data-theme', 'light');
-    App.rerender();
+    App.rerender({ print: true });
     try {
       const grab = (sel) => { const s = document.querySelector(sel + ' svg'); return s ? svgToPng(s) : Promise.resolve(null); };
       const [chart, schem, comp] = await Promise.all([grab('#chart'), grab('#schematic'), grab('#comp-chart')]);
@@ -232,9 +232,9 @@
     w.text(res.pd.tTarget !== null ? t('Target {p} reached after {t} · {range}', { p: F.fP(s.target), t: F.fTime(res.pd.tTarget), range: t(res.rangeEval.name) }) : t('Target {p} not reached · {range}', { p: F.fP(s.target), range: t(res.rangeEval.name) }), PAGE.m + 5, w.y + 21);
     const side = [[t('Effective pumping speed'), F.fS(res.SeffMain)], [t('Gas load'), F.fQ(res.loadsEval.total)], [t('Time to target pressure'), F.fTime(res.pd.tTarget)]];
     side.forEach(([k, v], i) => {
-      const x = PAGE.m + 98 + i * 30;
-      w.font(7, 'normal', INK3); w.text(pdf.splitTextToSize(clean(k), 28)[0], x, w.y + 8);
-      w.font(10, 'bold', INK); w.text(v, x, w.y + 14);
+      const x = PAGE.m + [88, 115, 152][i];
+      w.font(7, 'normal', INK3); w.text(pdf.splitTextToSize(clean(k), [26, 34, 29][i])[0], x, w.y + 8);
+      w.font(9.5, 'bold', INK); w.text(v, x, w.y + 14);
     });
     w.y += 29;
 
@@ -243,12 +243,12 @@
       w.heading(t('Design checks'));
       const tag = { error: 'Problem', warn: 'Check', info: 'Note' };
       for (const i of res.issues) {
-        const lines = pdf.splitTextToSize(clean(App.issueText(i)), contentW - 18);
+        const lines = pdf.splitTextToSize(clean(App.issueText(i)), contentW - 25);
         w.ensure(lines.length * 3.6 + 2);
         w.font(7, 'bold', LEVEL_COLORS[i.level]);
         w.text(t(tag[i.level]).toLocaleUpperCase(I18N.locale), PAGE.m, w.y + 3.2);
         w.font(8, 'normal', INK);
-        pdf.text(lines, PAGE.m + 18, w.y + 3.2);
+        pdf.text(lines, PAGE.m + 25, w.y + 3.2);
         w.y += lines.length * 3.6 + 2;
       }
     }
@@ -258,7 +258,7 @@
     const hC = w.image(figs.chart, contentW, 75);
     w.y += hC + 3;
     w.heading(t('Vacuum system'));
-    const hS = w.image(figs.schem, contentW * 0.8, 62, PAGE.m + contentW * 0.1);
+    const hS = w.image(figs.schem, contentW * 0.86, 68, PAGE.m + contentW * 0.07);
     w.y += hS + 2;
 
     // inputs

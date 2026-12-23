@@ -12,16 +12,23 @@
 
   const TIME_TICKS = [[1, '1 s'], [10, '10 s'], [60, '1 min'], [600, '10 min'], [3600, '1 h'], [36000, '10 h'], [86400, '1 d'], [864000, '10 d'], [8640000, '100 d']];
 
+  /** End of the time axis: a bit beyond the pumping time and the time to target. */
+  function timeMax(r, s) {
+    const T = r.pd.t;
+    return Math.min(Math.max(s.tEval * 1.6, (r.pd.tTarget || 0) * 1.6, 600), T[T.length - 1]);
+  }
+  // Axis geometry for the hover readout and the time cursor (app.js, player.js).
+  const axes = (W, Hh, ml, mt, pw, ph, xLo, xHi, yLo, yHi) => ` data-ax="${[W, Hh, ml, mt, pw, ph, xLo, xHi, yLo, yHi].join(',')}"`;
+
   function pumpDown(r, s, o) {
     const U = root.Units, t = o.t;
-    const W = 720, Hh = 300, ml = 64, mr = 18, mt = 14, mb = 40;
+    const W = o.w || 720, Hh = 300, ml = W < 520 ? 54 : 64, mr = 18, mt = 14, mb = 40;
     const pw = W - ml - mr, ph = Hh - mt - mb;
     const pd = r.pd;
     const disp = (p) => U.toDisplay('pressure', p);
 
     // time range: up to a bit beyond the pumping time and the time to target
-    let tMax = Math.max(s.tEval * 1.6, (pd.tTarget || 0) * 1.6, 600);
-    tMax = Math.min(tMax, pd.t[pd.t.length - 1]);
+    const tMax = timeMax(r, s);
     const tMin = 1;
     const pts = [];
     for (let i = 0; i < pd.t.length; i++) if (pd.t[i] >= tMin * 0.999 && pd.t[i] <= tMax) pts.push([pd.t[i], pd.p[i], pd.phase[i]]);
@@ -35,7 +42,7 @@
     const X = (tt) => ml + (Math.log10(Math.max(tt, tMin)) - xLo) / (xHi - xLo) * pw;
     const Y = (p) => mt + (yHi - Math.log10(disp(p))) / (yHi - yLo) * ph;
 
-    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Pump-down curve'))}">`;
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Pump-down curve'))}"${axes(W, Hh, ml, mt, pw, ph, xLo, xHi, yLo, yHi)}>`;
     // grid
     const step = yHi - yLo > 9 ? 2 : 1;
     for (let e = yLo; e <= yHi; e++) {
@@ -54,7 +61,7 @@
 
     // target and pumping time
     const yT = Y(s.target);
-    if (yT >= mt && yT <= mt + ph) svg += `<line class="target" x1="${ml}" x2="${ml + pw}" y1="${yT}" y2="${yT}"/><text class="mark-text" x="${ml + pw - 4}" y="${yT - 5}" text-anchor="end">${esc(t('Target'))} ${esc(o.fmtP(s.target))}</text>`;
+    if (yT >= mt && yT <= mt + ph) svg += `<line class="target" x1="${ml}" x2="${ml + pw}" y1="${yT}" y2="${yT}"/><text class="mark-text" x="${ml + 6}" y="${yT - 5}">${esc(t('Target'))} ${esc(o.fmtP(s.target))}</text>`;
     const xE = X(s.tEval);
     if (s.tEval >= tMin && s.tEval <= tMax) svg += `<line class="eval" x1="${xE}" x2="${xE}" y1="${mt}" y2="${mt + ph}"/>`;
 
@@ -71,7 +78,7 @@
     if (pd.tCross && pd.tCross >= tMin && pd.tCross <= tMax) svg += `<circle class="dot-cross" cx="${X(pd.tCross)}" cy="${Y(s.hvCross)}" r="4"/>`;
     if (s.tEval >= tMin && s.tEval <= tMax) {
       const yE = Y(r.pEval);
-      svg += `<circle class="dot-eval" cx="${xE}" cy="${yE}" r="4.5"/><text class="mark-text strong" x="${xE + (xE > ml + pw * 0.75 ? -8 : 8)}" y="${Math.max(mt + 12, yE - 8)}" text-anchor="${xE > ml + pw * 0.75 ? 'end' : 'start'}">${esc(o.fmtP(r.pEval))}</text>`;
+      svg += `<circle class="dot-eval" cx="${xE}" cy="${yE}" r="4.5"/><text class="mark-text strong" x="${xE + (xE > ml + pw * 0.75 ? -8 : 8)}" y="${yE + 20 < mt + ph ? yE + 17 : Math.max(mt + 12, yE - 8)}" text-anchor="${xE > ml + pw * 0.75 ? 'end' : 'start'}">${esc(o.fmtP(r.pEval))}</text>`;
     }
     return svg + '</svg>';
   }
@@ -134,7 +141,7 @@
    */
   function speedCurves(r, s, o) {
     const U = root.Units, t = o.t, P = o.P;
-    const W = 720, Hh = 280, ml = 64, mr = 18, mt = 14, mb = 40;
+    const W = o.w || 720, Hh = 280, ml = W < 520 ? 54 : 64, mr = 18, mt = 14, mb = 40;
     const pw = W - ml - mr, ph = Hh - mt - mb;
     const pumps = r.pumps, g = r.g;
     const series = [];
@@ -208,11 +215,10 @@
   function composition(r, s, o) {
     const U = root.Units, t = o.t, c = r.comp;
     if (!c) return '';
-    const W = 720, Hh = 300, ml = 64, mr = 18, mt = 14, mb = 40;
+    const W = o.w || 720, Hh = 300, ml = W < 520 ? 54 : 64, mr = 18, mt = 14, mb = 40;
     const pw = W - ml - mr, ph = Hh - mt - mb;
     const disp = (p) => U.toDisplay('pressure', p);
-    let tMax = Math.max(s.tEval * 1.6, (r.pd.tTarget || 0) * 1.6, 600);
-    tMax = Math.min(tMax, c.t[c.t.length - 1]);
+    const tMax = timeMax(r, s);
     const tMin = 1;
     const idx = [];
     for (let i = 0; i < c.t.length; i++) if (c.t[i] >= tMin && c.t[i] <= tMax) idx.push(i);
@@ -224,7 +230,7 @@
     const xLo = Math.log10(tMin), xHi = Math.log10(tMax);
     const X = (tt) => ml + (Math.log10(Math.max(tt, tMin)) - xLo) / (xHi - xLo) * pw;
     const Y = (p) => mt + (yHi - Math.log10(Math.max(disp(p), Math.pow(10, yLo - 1)))) / (yHi - yLo) * ph;
-    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Gas composition during the pump-down'))}">`;
+    let svg = `<svg viewBox="0 0 ${W} ${Hh}" class="chart-svg" role="img" aria-label="${esc(t('Gas composition during the pump-down'))}"${axes(W, Hh, ml, mt, pw, ph, xLo, xHi, yLo, yHi)}>`;
     const step = yHi - yLo > 9 ? 2 : 1;
     for (let e = yLo; e <= yHi; e++) {
       const y = mt + (yHi - e) / (yHi - yLo) * ph;
@@ -256,7 +262,7 @@
   /** Venting to atmosphere: chamber pressure against time on linear axes. */
   function venting(v, o) {
     const U = root.Units, t = o.t;
-    const W = 560, Hh = 220, ml = 64, mr = 14, mt = 12, mb = 38;
+    const W = o.w || 560, Hh = 220, ml = W < 480 ? 78 : 64, mr = 14, mt = 12, mb = 38;
     const pw = W - ml - mr, ph = Hh - mt - mb;
     const disp = (p) => U.toDisplay('pressure', p);
     const nice = (x) => { const e = Math.pow(10, Math.floor(Math.log10(x))); const m = x / e; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * e; };
@@ -277,7 +283,7 @@
     return svg + '</svg>';
   }
 
-  const Charts = { pumpDown, legend, rateOfRise, speedCurves, speedLegend, composition, compositionLegend, venting, GAS_NAMES };
+  const Charts = { pumpDown, timeMax, legend, rateOfRise, speedCurves, speedLegend, composition, compositionLegend, venting, GAS_NAMES };
   if (typeof module !== 'undefined' && module.exports) module.exports = Charts;
   else root.Charts = Charts;
 })(typeof window !== 'undefined' ? window : globalThis);

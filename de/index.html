@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=9">
+  <link rel="stylesheet" href="../css/style.css?v=10">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vakuumkammer-Rechner</h1>
-        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.4</p>
+        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.5</p>
       </div>
     </div>
     <div class="toolbar">
@@ -94,6 +94,12 @@
       </button>
     </div>
   </header>
+
+  <section class="starter" aria-label="Mit einem Beispiel beginnen">
+    <h2>Mit einem Beispiel beginnen</h2>
+    <div class="starters" id="starters" data-i18n-skip></div>
+    <button type="button" class="btn starter-learn" data-go="learn">Neu in der Vakuumtechnik? Sechs kurze Lektionen</button>
+  </section>
 
   <main class="layout">
     <!-- ================= INPUTS ================= -->
@@ -251,25 +257,52 @@
     </form>
 
     <!-- ================= RESULTS ================= -->
-    <section class="results" aria-live="polite">
+    <section class="results">
+      <nav class="sections" aria-label="Abschnitte">
+        <button type="button" data-go="hero">Überblick</button>
+        <button type="button" data-go="sec-watch">Auspumpen</button>
+        <button type="button" data-go="sec-gas">Gas</button>
+        <button type="button" data-go="sec-results">Ergebnisse</button>
+        <button type="button" data-go="sec-pumps">Pumpen</button>
+        <button type="button" data-go="sec-wall">Wand</button>
+        <button type="button" data-go="steps-card">Berechnung</button>
+        <button type="button" data-go="learn">Lernen</button>
+      </nav>
       <div class="card hero" id="hero">
-        <div class="hero-main">
+        <div class="hero-main" aria-live="polite">
           <div class="hero-label" id="hero-label">Druck nach der Pumpzeit</div>
           <div class="hero-value" id="hero-value">—</div>
           <div class="hero-sub" id="hero-sub"></div>
         </div>
         <dl class="hero-side" id="hero-side"></dl>
         <div class="status-chip" id="status-chip"></div>
+        <div class="scale">
+          <div class="scale-ranges" id="scale-ranges"></div>
+          <i class="scale-target" id="scale-target"></i><i class="scale-now" id="scale-now"></i>
+        </div>
       </div>
 
       <div class="card issues" id="issues" hidden></div>
 
-      <div class="card">
-        <div class="card-head"><h2 id="chart-title">Auspumpkurve</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Auspumpkurve mit den Partialdrücken als CSV-Datei herunterladen">CSV</button></div>
-        <div class="drawing chart" id="chart"></div>
+      <div class="card" id="sec-watch">
+        <div class="card-head"><h2>Dem Auspumpen zusehen</h2><span class="legend-key dots"><span class="lk"><i class="k-air"></i>Luft (N₂, O₂)</span><span class="lk"><i class="k-H2O"></i>Wasserdampf</span><span class="lk"><i class="k-H2"></i>Wasserstoff</span><span class="lk"><i class="k-other"></i>CO, CO₂, Kohlenwasserstoffe</span></span></div>
+        <div class="scene" id="scene"><div class="drawing" id="schematic"></div><canvas id="particles" aria-hidden="true"></canvas></div>
+        <div class="player">
+          <button type="button" class="btn btn-primary" id="play"><i aria-hidden="true"></i><span>Abspielen</span></button>
+          <input type="range" id="play-time" min="0" max="1000" value="1000" aria-label="Pumpzeit">
+        </div>
+        <dl class="play-read" id="play-read"></dl>
+        <p class="play-story" id="play-story"></p>
+        <p class="card-note">Die Punkte zeigen, wie das Gas dünner wird, nicht maßstäblich. Die Zahlen sind die berechneten Werte in diesem Moment.</p>
       </div>
 
       <div class="card">
+        <div class="card-head"><h2 id="chart-title">Auspumpkurve</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Auspumpkurve mit den Partialdrücken als CSV-Datei herunterladen">CSV</button></div>
+        <div class="drawing chart" id="chart"></div>
+        <p class="card-note chart-hint">Zeigen Sie auf die Kurve, um Werte abzulesen; ein Klick setzt die Animation an diese Stelle.</p>
+      </div>
+
+      <div class="card" id="sec-gas">
         <div class="card-head"><h2>Gaszusammensetzung beim Auspumpen</h2><span class="legend-key" id="comp-legend"></span></div>
         <div class="drawing chart" id="comp-chart"></div>
         <div class="share-bar" id="comp-bar"></div>
@@ -279,16 +312,18 @@
 
       <div class="grid-cards">
         <div class="card">
-          <div class="card-head"><h2>Vakuumsystem</h2></div>
-          <div class="drawing" id="schematic"></div>
-        </div>
-        <div class="card">
           <div class="card-head"><h2>Gaslast zur Pumpzeit</h2></div>
           <div id="loads"></div>
         </div>
+        <div class="card">
+          <div class="card-head"><h2>Belüften auf Atmosphärendruck</h2></div>
+          <div class="metrics" id="vent-metrics"></div>
+          <div class="drawing chart" id="vent-chart"></div>
+          <p class="card-note">Ideale Blende mit dem Durchmesser des Belüftungsventils, gespeist mit 1 atm: Die Strömung ist kritisch (Schallgeschwindigkeit, konstant), bis die Kammer etwa eine halbe Atmosphäre erreicht, danach wird sie langsamer. Das Gas in der Kammer hat die Wandtemperatur. Reale Ventile, Filter und Leitungen belüften langsamer. Schnelles Belüften wirbelt Partikel auf, kann dünne Fenster und Filter beschädigen und muss bei einer noch laufenden Turbopumpe begrenzt werden.</p>
+        </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sec-results">
         <h2>Ergebnisse</h2>
         <div class="metrics" id="metrics"></div>
       </div>
@@ -303,19 +338,13 @@
         <div class="drawing chart" id="speed-chart"></div>
         <p class="card-note" id="speed-note"></p>
       </div>
-      <div class="card">
-        <div class="card-head"><h2>Belüften auf Atmosphärendruck</h2></div>
-        <div class="metrics" id="vent-metrics"></div>
-        <div class="drawing chart" id="vent-chart"></div>
-        <p class="card-note">Ideale Blende mit dem Durchmesser des Belüftungsventils, gespeist mit 1 atm: Die Strömung ist kritisch (Schallgeschwindigkeit, konstant), bis die Kammer etwa eine halbe Atmosphäre erreicht, danach wird sie langsamer. Das Gas in der Kammer hat die Wandtemperatur. Reale Ventile, Filter und Leitungen belüften langsamer. Schnelles Belüften wirbelt Partikel auf, kann dünne Fenster und Filter beschädigen und muss bei einer noch laufenden Turbopumpe begrenzt werden.</p>
-      </div>
-      <div class="card">
+      <div class="card" id="sec-pumps">
         <div class="card-head"><h2>Pumpenauswahl</h2></div>
         <p class="card-note">Pumpentypen, deren Arbeitsbereich den Zieldruck abdeckt (Tabellen in Kapitel 4). Der Arbeitsbereich endet 5- bis 10-mal über dem Enddruck.</p>
         <div class="table-wrap" id="pump-table"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sec-wall">
         <div class="card-head"><h2>Wandfestigkeit unter Atmosphärendruck</h2><span class="badge" id="struct-badge"></span></div>
         <div class="table-wrap" id="struct-table"></div>
       </div>
@@ -349,12 +378,94 @@
 <li><b>Saugvermögenskurven und Flansche (nicht aus dem Buch).</b> Standardmäßig folgt jede Pumpe einer typischen Kurve ihres Typs, allgemeine Formen aus Herstellerdatenblättern: Turbopumpen verlieren oberhalb von etwa 10⁻¹ Pa an Saugvermögen, Diffusionspumpen sind oberhalb von etwa 10⁻¹ Pa überlastet, Ionenpumpen sind um 10⁻⁴ Pa am schnellsten. Sie können ein konstantes Saugvermögen wählen oder die Kurve aus dem Datenblatt Ihrer Pumpe eingeben. Flanschbauteile (KF, ISO-K/F, CF) werden als Rohre mit dem typischen Innendurchmesser des Flansches gerechnet: Bogen- und T-Stück-Schenkel d + 25 mm, Schieberventile 0,3·d + 45 mm Baulänge, Eckventile als Bogen mit scharfer Umlenkung. Prüfen Sie Innendurchmesser und Längen der tatsächlichen Bauteile.</li>
 <li><b>Gaszusammensetzung und Belüften (nicht aus dem Buch).</b> Jede Gasquelle hat eine typische Zusammensetzung: nicht ausgeheizte Metalle, Glas und Keramik 85 % Wasserdampf, 5 % Wasserstoff, 10 % CO, CO₂ und Kohlenwasserstoffe; ausgeheizte Metalle 85 % Wasserstoff; Polymere 70 % Wasserdampf; Lecks und Permeation Luft. Die Partialdrücke folgen V·dp_i/dt = Q_i − S·p_i mit dem Saugvermögen der Auspumpsimulation, für alle Gase gleich. Belüften: isentrope Strömung durch eine ideale Blende aus 1 atm (Ausflusszahl 1), kritisch unterhalb des kritischen Druckverhältnisses (0,53 für Luft), Gas in der Kammer bei Wandtemperatur.</li>
 <li><b>Wandfestigkeit (nicht im Buch).</b> Zylinder: elastisches Beulen nach Windenburg–Trilling mit der Grenze für lange Zylinder 2E/(1−ν²)·(t/D)³; Kugeln: 0,25·E·(t/Rₒ)², eine untere Schranke, die mit dem Standard-Sicherheitsfaktor 4 dem elastischen zulässigen Druck nach ASME VIII-1 UG-28(d) entspricht; ebene Platten unter 1 atm: Formeln nach Roark für eingespannte oder frei aufgelagerte Rechteck- und Kreisplatten. Stutzen, Flansche, Schweißnähte und Versteifungen brauchen einen eigenen Nachweis nach dem geltenden Druckbehälter-Regelwerk.</li>
-<li><b>Nicht enthalten.</b> Gasgemische und Partialdrücke, Kompressionsverhältnis von Turbopumpen, Desorptionsspitzen beim Ausheizen, diffusionsbegrenzte Ausgasung, virtuelle Lecks, Leitwert komplexer Geometrien (ein Element mit festem Leitwert verwenden), thermische Transpiration.</li>
+<li><b>Nicht enthalten.</b> Unterschiedliches Saugvermögen je Gas, Kompressionsverhältnis von Turbopumpen, Desorptionsspitzen beim Ausheizen, diffusionsbegrenzte Ausgasung, virtuelle Lecks, Leitwert komplexer Geometrien (ein Element mit festem Leitwert verwenden), thermische Transpiration.</li>
 <li><b>Prüfung gegen andere Quellen.</b> Neben den Buchbeispielen vergleichen die Tests den Rechner mit Standardwerten aus Handbüchern für Luft bei 20 °C (Blende 11,6 L/s pro cm², langes Rohr 12,1·d³/l, Poiseuille 135·d⁴·p̄/l, kritische Blende ≈ 20 L/s pro cm²; d und l in cm, p̄ in mbar): alle stimmen auf 1 % überein. Das Zylinderbeulen stimmt auf 5 % mit der Formel nach von Mises aus EN 13445-3 überein. Bekannte Abweichung: Der Kurzrohrfaktor 4d/(4d + 3l) des Buches liegt bis zu etwa 11 % über den exakten Clausing-Werten; Leitwerte kurzer Rohre sind daher etwas optimistisch.</li>
 </ul><!--/i18n:notes--></div>
       </details>
     </section>
   </main>
+
+  <section class="learn" id="learn" aria-labelledby="learn-title">
+    <div class="card">
+      <div class="card-head"><h2 id="learn-title">So funktioniert Vakuum</h2><button type="button" class="btn btn-small" id="lesson-pause" hidden>Pause</button></div>
+      <p class="card-note">Sechs Lektionen von je einer Minute. Bewegen Sie die Regler und beantworten Sie dann die Frage.</p>
+      <div class="lesson-tabs" id="lesson-tabs" role="tablist" aria-label="Lektionen"><button type="button" role="tab" id="tab-scale" aria-controls="lesson-scale" data-tab="scale" aria-selected="true">Die Druckskala</button><button type="button" role="tab" id="tab-flow" aria-controls="lesson-flow" data-tab="flow" aria-selected="false">Zwei Arten von Strömung</button><button type="button" role="tab" id="tab-line" aria-controls="lesson-line" data-tab="line" aria-selected="false">Die Leitung begrenzt die Pumpe</button><button type="button" role="tab" id="tab-outgas" aria-controls="lesson-outgas" data-tab="outgas" aria-selected="false">Wände geben Gas ab</button><button type="button" role="tab" id="tab-seals" aria-controls="lesson-seals" data-tab="seals" aria-selected="false">Gummi lässt Luft durch</button><button type="button" role="tab" id="tab-leak" aria-controls="lesson-leak" data-tab="leak" aria-selected="false">Leck oder Ausgasung?</button></div>
+      <article class="lesson" role="tabpanel" id="lesson-scale" data-lesson="scale" aria-labelledby="tab-scale">
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Druck<input type="range" data-val="scale" min="-5" max="10" step="0.1" value="-5"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Die Druckskala</h3>
+          <p>Ein Vakuum ist nie leer. Jede Zehnerpotenz tiefer bleibt nur noch ein Zehntel des Gases, und doch enthält bei 10⁻⁸ Pa jeder Kubikzentimeter noch etwa zwei Millionen Moleküle.</p>
+          <div class="quiz"><b>Der Druck sinkt auf ein Tausendstel. Was passiert mit der mittleren freien Weglänge?</b><div class="quiz-a"><button type="button" class="btn" data-right>Sie wird 1000-mal länger</button><button type="button" class="btn">Sie bleibt gleich</button><button type="button" class="btn">Sie wird 1000-mal kürzer</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-flow" data-lesson="flow" aria-labelledby="tab-flow" hidden>
+        <div class="lesson-pic">
+          <canvas class="viz" width="460" height="210" aria-hidden="true"></canvas>
+          <label>Druck<input type="range" data-val="flow" min="-3" max="3" step="0.1" value="3"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Zwei Arten von Strömung</h3>
+          <p>Bei hohem Druck stoßen die Moleküle vor allem miteinander zusammen und strömen wie eine Flüssigkeit. Bei niedrigem Druck begegnen sie sich kaum: Sie fliegen von Wand zu Wand und erreichen die Pumpe nur zufällig. Die Knudsen-Zahl, mittlere freie Weglänge durch Rohrdurchmesser, zeigt, welcher Fall gilt.</p>
+          <div class="quiz"><b>Kann eine Pumpe bei Molekularströmung Moleküle aus der Kammer saugen?</b><div class="quiz-a"><button type="button" class="btn">Ja, eine stärkere Pumpe zieht stärker</button><button type="button" class="btn" data-right>Nein, sie müssen selbst hineinfinden</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-line" data-lesson="line" aria-labelledby="tab-line" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Durchmesser<input type="range" data-val="line" min="16" max="200" step="1" value="40"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Die Leitung begrenzt die Pumpe</h3>
+          <p>Eine Pumpleitung bremst eine Pumpe wie eine schmale Tür eine Menschenmenge. Bei Molekularströmung wächst der Leitwert eines langen Rohrs mit der dritten Potenz des Durchmessers und sinkt mit der Länge.</p>
+          <div class="quiz"><b>Ihre Pumpe sitzt hinter einem langen, engen Rohr. Was hilft mehr?</b><div class="quiz-a"><button type="button" class="btn">Eine doppelt so schnelle Pumpe</button><button type="button" class="btn" data-right>Ein doppelt so weites Rohr</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-outgas" data-lesson="outgas" aria-labelledby="tab-outgas" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Pumpzeit<input type="range" data-val="outgas" min="0" max="4" step="0.05" value="1"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Wände geben Gas ab</h3>
+          <p>Jede Oberfläche trägt eine dünne Wasserschicht, die sich langsam löst. Die Rate sinkt etwa mit 1/t: Zehnmal längeres Pumpen lässt etwa ein Zehntel des Gases übrig. Ausheizen bei 150 bis 250 °C schafft in ein bis zwei Tagen, was sonst Monate dauern würde.</p>
+          <div class="quiz"><b>Nach 10 h halten die Wände den Druck bei 10⁻⁵ Pa. Wann erreicht er 10⁻⁶ Pa?</b><div class="quiz-a"><button type="button" class="btn">Nach etwa 11 h</button><button type="button" class="btn">Nach etwa 20 h</button><button type="button" class="btn" data-right>Nach etwa 100 h</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-seals" data-lesson="seals" aria-labelledby="tab-seals" hidden>
+        <div class="lesson-pic">
+          <canvas class="viz" width="460" height="210" aria-hidden="true"></canvas>
+          <div class="seg seg-wide" role="radiogroup" aria-label="Dichtung"><button type="button" role="radio" aria-checked="true" data-seal="single">Ein O-Ring</button><button type="button" role="radio" aria-checked="false" data-seal="double">Zwei, dazwischen gepumpt</button><button type="button" role="radio" aria-checked="false" data-seal="metal">Metalldichtung</button></div>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Gummi lässt Luft durch</h3>
+          <p>Ein Elastomer-O-Ring ist nicht gasdicht. Luft löst sich im Gummi, wandert hindurch und tritt auf der Vakuumseite aus, solange die Kammer besteht. Ein zweiter Ring mit gepumptem Zwischenraum oder eine Metalldichtung hält fast alles auf.</p>
+          <div class="quiz"><b>Hört die Luft, die durch einen O-Ring kommt, auf, wenn man lange genug pumpt?</b><div class="quiz-a"><button type="button" class="btn">Ja, nach ein paar Tagen</button><button type="button" class="btn" data-right>Nein, sie kommt immer weiter</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-leak" data-lesson="leak" aria-labelledby="tab-leak" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Anteil des Lecks<input type="range" data-val="leak" min="0" max="100" step="1" value="0"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Leck oder Ausgasung?</h3>
+          <p>Schließen Sie das Ventil zur Pumpe und beobachten Sie den Druckanstieg. Gas aus den Wänden kommt zuerst schnell und flacht dann ab. Ein Leck steigt geradlinig weiter.</p>
+          <button type="button" class="btn lesson-more" id="lesson-ror">Eigene Messwerte prüfen</button>
+          <div class="quiz"><b>Der Druck steigt eine Stunde lang genau geradlinig. Was vermuten Sie zuerst?</b><div class="quiz-a"><button type="button" class="btn" data-right>Ein Leck</button><button type="button" class="btn">Ausgasende Wände</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <div class="lesson-foot"><div class="lesson-meter"><i id="lesson-bar"></i></div><span id="lesson-progress"></span></div>
+    </div>
+  </section>
 
   <footer class="site-footer">
     <span>© 2026 E. Tozlu</span>
@@ -365,7 +476,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Schließen" aria-label="Schließen">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.4 · von E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.5 · von E. Tozlu</p></div></div>
 <p>Ein kostenloses Browser-Werkzeug zur Auslegung einer Vakuumkammer und ihres Pumpsystems. Es summiert die Gaslast aus Ausgasung, Permeation durch Dichtungen und Lecks, berechnet den Leitwert der Pumpleitungen und das effektive Saugvermögen, simuliert das Auspumpen ab Atmosphäre und prüft die Wände gegen Einbeulen. Alle Berechnungen laufen in Ihrem Browser.</p>
 <p>Formeln, Werkstoffdaten und Rechenbeispiele stammen aus dem Lehrbuch <i>Vacuum Science and Technology</i> von Bart Suurmeijer, Theo Mulder und Jan Verhoeven; die Gleichungsnummern der Schritt-für-Schritt-Berechnung beziehen sich darauf. Die Wandprüfung verwendet die Plattenformeln nach Roark und die Beulformel nach Windenburg–Trilling. Keine Verbindung zu oder Empfehlung durch die Autoren oder den Verlag.</p>
 <p>Erstellt von E. Tozlu. Weitere Engineering-Werkzeuge und Projekte auf <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -418,7 +529,7 @@
 <li><a href="https://etd.gsfc.nasa.gov/capabilities/outgassing-database/" target="_blank" rel="noopener">NASA – Outgassing Data for Selecting Spacecraft Materials</a>: frei durchsuchbare Datenbank mit Tausenden von Werkstoffen (Klebstoffe, Elastomere, Kunststoffe, Klebebänder, Kabel), geprüft nach ASTM E595. Angegeben werden TML (Gesamtmasseverlust, %) und CVCM (kondensierbare flüchtige Bestandteile, %) – Screening-Werte für die Werkstoffauswahl; sie sind keine Ausgasungsraten und lassen sich nicht direkt in den Rechner eingeben.</li>
 <li><a href="https://arxiv.org/abs/2006.01574" target="_blank" rel="noopener">V. Baglin – Cryopumping and Vacuum Systems</a>: Vorlesung der CERN Accelerator School (2020): Getter- und Kryopumpen, angewandt auf ein großes reales System (LHC).</li>
 <li><a href="https://ntrs.nasa.gov/citations/20205011530" target="_blank" rel="noopener">NASA SP-8007 – Buckling of Thin-Walled Circular Cylinders (2020)</a>: NASA-Auslegungsrichtlinie zum Schalenbeulen und zu Abminderungsfaktoren; Hintergrund zur Wandfestigkeitsprüfung.</li>
-<li>Kurze Definitionen auf Wikipedia: <a href="https://en.wikipedia.org/wiki/Vacuum" target="_blank" rel="noopener">Vacuum</a>, <a href="https://en.wikipedia.org/wiki/Mean_free_path" target="_blank" rel="noopener">Mittlere freie Weglänge</a>, <a href="https://en.wikipedia.org/wiki/Knudsen_number" target="_blank" rel="noopener">Knudsen number</a>, <a href="https://en.wikipedia.org/wiki/Free_molecular_flow" target="_blank" rel="noopener">Free molecular flow</a>, <a href="https://en.wikipedia.org/wiki/Outgassing" target="_blank" rel="noopener">Outgassing</a>, <a href="https://en.wikipedia.org/wiki/Vacuum_pump" target="_blank" rel="noopener">Vacuum pump</a>, <a href="https://en.wikipedia.org/wiki/Ultra-high_vacuum" target="_blank" rel="noopener">Ultrahochvakuum</a>.</li>
+<li>Kurze Definitionen auf Wikipedia: <a href="https://en.wikipedia.org/wiki/Vacuum" target="_blank" rel="noopener">Vakuum</a>, <a href="https://en.wikipedia.org/wiki/Mean_free_path" target="_blank" rel="noopener">Mittlere freie Weglänge</a>, <a href="https://en.wikipedia.org/wiki/Knudsen_number" target="_blank" rel="noopener">Knudsen number</a>, <a href="https://en.wikipedia.org/wiki/Free_molecular_flow" target="_blank" rel="noopener">Free molecular flow</a>, <a href="https://en.wikipedia.org/wiki/Outgassing" target="_blank" rel="noopener">Ausgasung</a>, <a href="https://en.wikipedia.org/wiki/Vacuum_pump" target="_blank" rel="noopener">Vacuum pump</a>, <a href="https://en.wikipedia.org/wiki/Ultra-high_vacuum" target="_blank" rel="noopener">Ultrahochvakuum</a>.</li>
 </ul>
 <p class="about-meta">Die Links führen zu externen Websites; für deren Inhalt sind die jeweiligen Autoren verantwortlich.</p>
 <p class="about-meta">Drücke lassen sich in Pa, mbar oder Torr anzeigen; Durchfluss und Ausgasung folgen dieser Wahl.</p><!--/i18n:help--></div>
@@ -431,7 +542,7 @@
       <button type="button" role="radio" data-family="pressure" aria-checked="true">Druck</button>
       <button type="button" role="radio" data-family="throughput" aria-checked="false">Throughput</button>
       <button type="button" role="radio" data-family="speed" aria-checked="false">Saugvermögen</button>
-      <button type="button" role="radio" data-family="outg" aria-checked="false">Outgassing</button>
+      <button type="button" role="radio" data-family="outg" aria-checked="false">Ausgasung</button>
       <button type="button" role="radio" data-family="length" aria-checked="false">Länge</button>
       <button type="button" role="radio" data-family="temp" aria-checked="false">Temperatur</button>
       <button type="button" role="radio" data-family="volume" aria-checked="false">Volumen</button>
@@ -475,16 +586,19 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=9"></script>
-  <script src="../js/i18n.js?v=9"></script>
-  <script src="../js/data.js?v=9"></script>
-  <script src="../js/physics.js?v=9"></script>
-  <script src="../js/presets.js?v=9"></script>
-  <script src="../js/steps.js?v=9"></script>
-  <script src="../js/drawing.js?v=9"></script>
-  <script src="../js/ror.js?v=9"></script>
-  <script src="../js/charts.js?v=9"></script>
-  <script src="../js/report.js?v=9"></script>
-  <script src="../js/app.js?v=9"></script>
+  <script src="../js/units.js?v=10"></script>
+  <script src="../js/i18n.js?v=10"></script>
+  <script src="../js/data.js?v=10"></script>
+  <script src="../js/physics.js?v=10"></script>
+  <script src="../js/presets.js?v=10"></script>
+  <script src="../js/steps.js?v=10"></script>
+  <script src="../js/drawing.js?v=10"></script>
+  <script src="../js/ror.js?v=10"></script>
+  <script src="../js/charts.js?v=10"></script>
+  <script src="../js/cursor.js?v=10"></script>
+  <script src="../js/player.js?v=10"></script>
+  <script src="../js/learn.js?v=10"></script>
+  <script src="../js/report.js?v=10"></script>
+  <script src="../js/app.js?v=10"></script>
 </body>
 </html>

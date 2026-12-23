@@ -258,7 +258,7 @@
 
   // ---------- Render ----------
   let timer = null;
-  function schedule() { clearTimeout(timer); timer = setTimeout(render, 120); }
+  function schedule() { clearTimeout(timer); timer = setTimeout(() => render(), 120); }
 
   function valid() {
     const s = state;
@@ -278,9 +278,13 @@
     return true;
   }
 
-  function render() {
+  // Chart width in SVG units: narrow on phones, so that the axis texts stay readable.
+  const chartW = (sel, max) => { const w = $(sel).clientWidth; return w && w < max ? Math.max(340, w) : max; };
+
+  function render(opts = {}) {
     if (!valid()) {
       res = null;
+      Player.update(state, null);
       $('#hero').classList.add('invalid');
       $('#hero-value').textContent = '—';
       $('#hero-sub').textContent = t('Check the inputs: dimensions, speeds and pressures must be positive.');
@@ -288,18 +292,20 @@
     }
     $('#hero').classList.remove('invalid');
     res = P.analyze(state);
+    const w = opts.print ? 720 : chartW('#chart', 720), compact = !opts.print && $('#schematic').clientWidth < 560;
     renderHero();
     renderIssues();
-    $('#chart').innerHTML = Charts.pumpDown(res, state, { fmtP: fP, t });
+    $('#chart').innerHTML = Charts.pumpDown(res, state, { fmtP: fP, t, w });
     $('#chart-legend').innerHTML = Charts.legend(res, t);
-    renderComposition();
+    renderComposition(w);
     renderVent();
-    $('#speed-chart').innerHTML = Charts.speedCurves(res, state, { t, P });
+    $('#speed-chart').innerHTML = Charts.speedCurves(res, state, { t, P, w });
     $('#speed-legend').innerHTML = Charts.speedLegend(res, t);
     $('#speed-note').textContent = t('Pump: speed at its inlet from the speed curve, falling to zero at the ultimate pressure. Chamber: effective speed through the pumping line, S_eff = Q/p. Speed curves: {rough}; {hv}.', {
       rough: t(curveLabel(state.roughCurve)), hv: res.pumps.hv ? t(curveLabel(state.hvCurve)) : t('no high-vacuum pump'),
     });
-    $('#schematic').innerHTML = Drawing.schematic(state, res, { t, fL, fS, fP });
+    $('#schematic').innerHTML = Drawing.schematic(state, res, { t, fL, fS, fP, compact });
+    if (!opts.print) Player.update(state, res, { fP, fTime }, Drawing.layout(state, res, compact));
     renderLoads();
     renderMetrics();
     renderLines();
@@ -308,6 +314,7 @@
     if ($('#steps-card').open) $('#steps').innerHTML = Steps.html(state, res, { t, fP, fQ, fS, fL, fNum, fTime, U });
     renderHints();
     renderLibs();
+    if (!opts.print) Learn.update();
     if ($('#ror').open) { $('#ror-V').value = fmtInput('volume', ror.V); renderRor(); }
   }
 
@@ -333,15 +340,80 @@
       [res.pumps.hv ? t('Time to crossover') : t('Time constant V/S'), res.pumps.hv ? fTime(res.pd.tCross) : fTime(res.tau)],
     ];
     $('#hero-side').innerHTML = side.map(([k, val]) => `<div><dt>${esc(k)}</dt><dd>${esc(val)}</dd></div>`).join('');
+    renderScale();
     const chip = $('#status-chip');
     chip.className = 'status-chip ' + lv;
     chip.textContent = t(lv === 'ok' ? 'OK' : lv === 'warn' ? 'Check' : 'Problem');
   }
 
+  /** Pressure scale from atmosphere to extreme-high vacuum, with the result and the target. */
+  function renderScale() {
+    const X = (p) => Math.max(0, Math.min(100, (5 - Math.log10(Math.max(p, 1e-12))) / 14 * 100));
+    const R = Data.RANGES;
+    let left = 0;
+    $('#scale-ranges').innerHTML = R.map((x, i) => {
+      const right = i === R.length - 1 ? 100 : X(x.lo), w = right - left;
+      left = right;
+      return `<span class="${x === res.rangeEval ? 'on' : ''}" style="width:${w.toFixed(2)}%" title="${esc(t(x.name))}">${esc(t(x.name))}</span>`;
+    }).join('');
+    $('#scale-now').style.left = X(res.pEval) + '%';
+    $('#scale-target').style.left = X(state.target) + '%';
+    $('#scale-target').title = `${t('Target')} ${fP(state.target)}`;
+  }
+
+  // ---------- Examples and section links ----------
+  const SHAPES = {
+    cyl: '<rect x="7" y="9" width="26" height="18" rx="4"/><path d="M33 18h6"/>',
+    box: '<path d="M8 13h22v15H8zM8 13l5-5h22l-5 5M35 8v15l-5 5"/>',
+    sphere: '<circle cx="20" cy="18" r="11"/><path d="M31 18h8M9 18q11 6 22 0"/>',
+  };
+  const FEATURED = ['lab', 'uhv', 'loadlock', 'sem', 'sputter', 'space', 'furnace', 'freeze', 'resin'];
+  function renderStarters() {
+    $('#starters').innerHTML = FEATURED.map((id) => Presets.PRESETS.find((p) => p.id === id)).map((p) => {
+      const m = t(p.name).match(/^(.*?)\s*(?:\((.*)\))?$/);
+      return `<button type="button" data-preset="${p.id}"><svg viewBox="0 0 44 36" aria-hidden="true">${SHAPES[p.state.shape || 'cyl']}</svg><span><b>${esc(m[1])}</b>${m[2] ? `<small>${esc(m[2])}</small>` : ''}</span></button>`;
+    }).join('');
+  }
+  function bindSections() {
+    $('#starters').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-preset]');
+      if (!b) return;
+      applyPreset(b.dataset.preset);
+      for (const x of $$('#starters button')) x.classList.toggle('on', x === b);
+    });
+    const bar = $('.topbar');
+    const size = () => {
+      const fixed = getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0;
+      document.documentElement.style.setProperty('--top', fixed + 'px');
+    };
+    size();
+    let lastW = window.innerWidth;
+    window.addEventListener('resize', () => { size(); if (window.innerWidth !== lastW) { lastW = window.innerWidth; schedule(); } });
+    // The section links scroll without touching the hash, which holds the shared design.
+    const links = $$('.sections [data-go]');
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('[data-go]');
+      if (!a) return;
+      const el = document.getElementById(a.dataset.go);
+      const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      el.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+      el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true });
+    });
+    const mark = () => {
+      const line = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--top')) + 120;
+      let on = links[0];
+      for (const l of links) if (document.getElementById(l.dataset.go).getBoundingClientRect().top <= line) on = l;
+      for (const l of links) if (l === on) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current');
+    };
+    let tick = 0;
+    window.addEventListener('scroll', () => { if (!tick) tick = requestAnimationFrame(() => { tick = 0; mark(); }); }, { passive: true });
+    mark();
+  }
+
   // ---------- Gas composition and venting ----------
   const GAS_KEYS = ['H2O', 'H2', 'air', 'other'];
-  function renderComposition() {
-    $('#comp-chart').innerHTML = Charts.composition(res, state, { t });
+  function renderComposition(w) {
+    $('#comp-chart').innerHTML = Charts.composition(res, state, { t, w });
     $('#comp-legend').innerHTML = Charts.compositionLegend(t);
     const c = res.compEval;
     if (!c) { $('#comp-bar').innerHTML = ''; $('#comp-text').textContent = ''; return; }
@@ -367,7 +439,7 @@
       metric('Initial vent flow', fQ(v.Q0), U.format('speed', v.Q0 / P.ATM, { digits: 1 }) + ' ' + t('at 1 atm')),
     ];
     $('#vent-metrics').innerHTML = items.map((m) => `<div class="metric ${m.lv || ''}"><div class="k">${esc(t(m.k))}</div><div class="v">${esc(m.v)}</div>${m.sub ? `<div class="s">${esc(m.sub)}</div>` : ''}</div>`).join('');
-    $('#vent-chart').innerHTML = Charts.venting(v, { t });
+    $('#vent-chart').innerHTML = Charts.venting(v, { t, w: chartW('#vent-chart', 560) });
   }
 
   /** Pump-down curve with the partial pressures as CSV (SI units, dot decimals). */
@@ -524,7 +596,7 @@
     $('#geo-hint').textContent = t('Volume {V}, inner surface {A}.', { V: U.format('volume', res.geo.V), A: U.format('area', res.geo.A, { digits: 2 }) });
     const r = res.range;
     const tips = { rough: 'Rough vacuum: a roughing pump alone is enough.', fine: 'Fine vacuum: a two-stage roughing pump or a Roots pump combination.', high: 'High vacuum: a turbomolecular, diffusion or cryopump with a roughing pump; elastomer seals are fine.', uhv: 'Ultra-high vacuum: bakeable all-metal system, metal seals, ion/NEG/turbo pumps (§4.11.7).', xhv: 'Extreme-high vacuum: special materials and cryogenic surfaces, beyond the scope of this tool.' };
-    $('#range-hint').textContent = t(r.name) + ': ' + t(tips[r.id]);
+    $('#range-hint').textContent = t(tips[r.id]);
   }
 
   function renderLibs() {
@@ -559,6 +631,7 @@
   }
 
   function fillPresets() {
+    renderStarters();
     const sel = $('#preset');
     sel.textContent = '';
     sel.appendChild(new Option(t('Load application example…'), ''));
@@ -677,6 +750,7 @@
       const next = current === 'dark' ? 'light' : 'dark';
       root.setAttribute('data-theme', next);
       try { localStorage.setItem('ehcrea.theme', next); } catch (e) { /* storage unavailable */ }
+      render();
     });
 
     for (const d of $$('details.lib')) d.addEventListener('toggle', () => { if (d.open && res) render(); });
@@ -837,6 +911,10 @@
     bindForm();
     bindToolbar();
     bindRor();
+    bindSections();
+    ChartCursor.init(() => ({ r: res, f: { fP, fTime } }));
+    Player.init();
+    Learn.init();
     $('#steps-card').addEventListener('toggle', () => { if (res) render(); });
     render();
   }

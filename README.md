@@ -22,12 +22,14 @@ A free, browser-based tool for designing a vacuum chamber and its pumping system
   - Pressure-vs-time chart, time to reach the target and base pressure.
   - Gas composition: partial pressures of water vapour, hydrogen, air and other gases during the pump-down, to show which gas limits the pressure.
   - CSV export of the pump-down curve with the partial pressures.
+- **Watch the pump-down**: an animated picture of the chamber, valves, pumps and gauge that plays the calculated pump-down, with the pressure, mean free path and flow regime at each moment and a sentence on what sets the pressure. Point at the charts to read values, click to move the animation.
+- **How vacuum works**: six one-minute lessons with interactive pictures and a question each (pressure scale, flow regimes, conductance, outgassing, permeation, leak or outgassing).
 - **Venting time** to atmosphere through the vent valve (choked, then subsonic flow), with dry nitrogen, air or other vent gases.
 - **Design checks**: required pumping speed, backing pump size, crossover pressure, choked flow and pump range.
 - **Wall strength**: plate stress and deflection (Roark), shell buckling (Windenburg–Trilling) and the minimum wall thickness.
 - **Rate-of-rise test** for an existing chamber: paste the pressure readings taken after closing the valve to the pump. The calculator fits the early and late slope and tells a leak (straight rise) from outgassing (a rise that levels off). It gives the total gas load V·dp/dt, an upper bound for the leak rate and the base pressure this gas load gives with the current design.
 - **Free reading list for students** in the Help dialog: free vacuum handbooks (Leybold, Pfeiffer), CERN Accelerator School lectures on gas flow, outgassing and pumping, and NASA's shell-buckling guideline.
-- **Step-by-step calculation** with equation numbers, pump-line schematic, and gas, material and seal libraries.
+- **Step-by-step calculation** with equation numbers, and gas, material and seal libraries.
 - **Interface**:
   - 15 application examples in four groups: book examples, lab & research (UHV, electron microscope, glovebox antechamber, conductance-limited line), industrial (coaters, furnace, space simulation, helium leak test) and hobby / maker (resin degassing, freeze dryer).
   - Metric/US units with Pa, mbar or Torr; a unit converter.

@@ -10,7 +10,7 @@
  *   the cache.
  */
 'use strict';
-const CACHE = "vacuum-chamber-calculator-b2ff1650d0c3";
+const CACHE = "vacuum-chamber-calculator-b22a3f3300f2";
 const PREFIX = "vacuum-chamber-calculator-";
 const FILES = [
   "css/style.css",
@@ -28,10 +28,13 @@ const FILES = [
   "./",
   "js/app.js",
   "js/charts.js",
+  "js/cursor.js",
   "js/data.js",
   "js/drawing.js",
   "js/i18n.js",
+  "js/learn.js",
   "js/physics.js",
+  "js/player.js",
   "js/presets.js",
   "js/report.js",
   "js/ror.js",

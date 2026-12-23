@@ -44,7 +44,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=9">
+  <link rel="stylesheet" href="../css/style.css?v=10">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -56,7 +56,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vakum Haznesi Hesaplayıcısı</h1>
-        <p class="subtitle">Gaz yükü · iletkenlik · vakuma alma · cidar dayanımı · v1.4</p>
+        <p class="subtitle">Gaz yükü · iletkenlik · vakuma alma · cidar dayanımı · v1.5</p>
       </div>
     </div>
     <div class="toolbar">
@@ -94,6 +94,12 @@
       </button>
     </div>
   </header>
+
+  <section class="starter" aria-label="Bir örnekle başlayın">
+    <h2>Bir örnekle başlayın</h2>
+    <div class="starters" id="starters" data-i18n-skip></div>
+    <button type="button" class="btn starter-learn" data-go="learn">Vakuma yeni misiniz? Altı kısa ders</button>
+  </section>
 
   <main class="layout">
     <!-- ================= INPUTS ================= -->
@@ -251,25 +257,52 @@
     </form>
 
     <!-- ================= RESULTS ================= -->
-    <section class="results" aria-live="polite">
+    <section class="results">
+      <nav class="sections" aria-label="Bölümler">
+        <button type="button" data-go="hero">Genel bakış</button>
+        <button type="button" data-go="sec-watch">Vakuma alma</button>
+        <button type="button" data-go="sec-gas">Gaz</button>
+        <button type="button" data-go="sec-results">Sonuçlar</button>
+        <button type="button" data-go="sec-pumps">Pompalar</button>
+        <button type="button" data-go="sec-wall">Cidar</button>
+        <button type="button" data-go="steps-card">Hesap</button>
+        <button type="button" data-go="learn">Öğrenin</button>
+      </nav>
       <div class="card hero" id="hero">
-        <div class="hero-main">
+        <div class="hero-main" aria-live="polite">
           <div class="hero-label" id="hero-label">Pompalama süresi sonundaki basınç</div>
           <div class="hero-value" id="hero-value">—</div>
           <div class="hero-sub" id="hero-sub"></div>
         </div>
         <dl class="hero-side" id="hero-side"></dl>
         <div class="status-chip" id="status-chip"></div>
+        <div class="scale">
+          <div class="scale-ranges" id="scale-ranges"></div>
+          <i class="scale-target" id="scale-target"></i><i class="scale-now" id="scale-now"></i>
+        </div>
       </div>
 
       <div class="card issues" id="issues" hidden></div>
 
-      <div class="card">
-        <div class="card-head"><h2 id="chart-title">Vakuma alma eğrisi</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Vakuma alma eğrisini kısmi basınçlarla birlikte CSV dosyası olarak indir">CSV</button></div>
-        <div class="drawing chart" id="chart"></div>
+      <div class="card" id="sec-watch">
+        <div class="card-head"><h2>Vakuma almayı izleyin</h2><span class="legend-key dots"><span class="lk"><i class="k-air"></i>Hava (N₂, O₂)</span><span class="lk"><i class="k-H2O"></i>Su buharı</span><span class="lk"><i class="k-H2"></i>Hidrojen</span><span class="lk"><i class="k-other"></i>CO, CO₂, hidrokarbonlar</span></span></div>
+        <div class="scene" id="scene"><div class="drawing" id="schematic"></div><canvas id="particles" aria-hidden="true"></canvas></div>
+        <div class="player">
+          <button type="button" class="btn btn-primary" id="play"><i aria-hidden="true"></i><span>Oynat</span></button>
+          <input type="range" id="play-time" min="0" max="1000" value="1000" aria-label="Pompalama süresi">
+        </div>
+        <dl class="play-read" id="play-read"></dl>
+        <p class="play-story" id="play-story"></p>
+        <p class="card-note">Noktalar gazın nasıl seyreldiğini gösterir, ölçekli değildir. Sayılar o andaki hesaplanmış değerlerdir.</p>
       </div>
 
       <div class="card">
+        <div class="card-head"><h2 id="chart-title">Vakuma alma eğrisi</h2><span class="legend-key" id="chart-legend"></span><button type="button" class="btn btn-small" id="csv" title="Vakuma alma eğrisini kısmi basınçlarla birlikte CSV dosyası olarak indir">CSV</button></div>
+        <div class="drawing chart" id="chart"></div>
+        <p class="card-note chart-hint">Değerleri okumak için eğrinin üzerine gelin; animasyonu oraya taşımak için tıklayın.</p>
+      </div>
+
+      <div class="card" id="sec-gas">
         <div class="card-head"><h2>Vakuma alma sırasında gaz bileşimi</h2><span class="legend-key" id="comp-legend"></span></div>
         <div class="drawing chart" id="comp-chart"></div>
         <div class="share-bar" id="comp-bar"></div>
@@ -279,16 +312,18 @@
 
       <div class="grid-cards">
         <div class="card">
-          <div class="card-head"><h2>Vakum sistemi</h2></div>
-          <div class="drawing" id="schematic"></div>
-        </div>
-        <div class="card">
           <div class="card-head"><h2>Pompalama süresi sonundaki gaz yükü</h2></div>
           <div id="loads"></div>
         </div>
+        <div class="card">
+          <div class="card-head"><h2>Atmosfere havalandırma</h2></div>
+          <div class="metrics" id="vent-metrics"></div>
+          <div class="drawing chart" id="vent-chart"></div>
+          <p class="card-note">Havalandırma vanası çapında, 1 atm'den beslenen ideal bir orifis: hazne yaklaşık yarım atmosfere ulaşana kadar akış kritiktir (ses hızında ve sabit), sonra yavaşlar. Haznedeki gaz duvar sıcaklığında kabul edilir. Gerçek vanalar, filtreler ve hatlar daha yavaş havalandırır. Hızlı havalandırma partikülleri kaldırır, ince pencerelere ve filtrelere zarar verebilir ve hâlâ dönen bir turbo pompada sınırlandırılmalıdır.</p>
+        </div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sec-results">
         <h2>Sonuçlar</h2>
         <div class="metrics" id="metrics"></div>
       </div>
@@ -303,19 +338,13 @@
         <div class="drawing chart" id="speed-chart"></div>
         <p class="card-note" id="speed-note"></p>
       </div>
-      <div class="card">
-        <div class="card-head"><h2>Atmosfere havalandırma</h2></div>
-        <div class="metrics" id="vent-metrics"></div>
-        <div class="drawing chart" id="vent-chart"></div>
-        <p class="card-note">Havalandırma vanası çapında, 1 atm'den beslenen ideal bir orifis: hazne yaklaşık yarım atmosfere ulaşana kadar akış kritiktir (ses hızında ve sabit), sonra yavaşlar. Haznedeki gaz duvar sıcaklığında kabul edilir. Gerçek vanalar, filtreler ve hatlar daha yavaş havalandırır. Hızlı havalandırma partikülleri kaldırır, ince pencerelere ve filtrelere zarar verebilir ve hâlâ dönen bir turbo pompada sınırlandırılmalıdır.</p>
-      </div>
-      <div class="card">
+      <div class="card" id="sec-pumps">
         <div class="card-head"><h2>Pompa seçimi</h2></div>
         <p class="card-note">Çalışma aralığı hedef basıncı kapsayan pompa türleri (bölüm 4 tabloları). Çalışma aralığının alt sınırı, nihai basıncın 5 ila 10 katı düzeyindedir.</p>
         <div class="table-wrap" id="pump-table"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="sec-wall">
         <div class="card-head"><h2>Atmosfer basıncı altında cidar dayanımı</h2><span class="badge" id="struct-badge"></span></div>
         <div class="table-wrap" id="struct-table"></div>
       </div>
@@ -349,12 +378,94 @@
 <li><b>Hız eğrileri ve flanşlar (kitapta yok).</b> Varsayılan olarak her pompa kendi türü için tipik bir hız eğrisini izler; bunlar üretici kataloglarından alınmış genel biçimlerdir: turbomoleküler pompalar yaklaşık 10⁻¹ Pa üzerinde hız kaybeder, difüzyon pompaları yaklaşık 10⁻¹ Pa üzerinde aşırı yüklenir, iyon pompaları en yüksek hıza 10⁻⁴ Pa civarında ulaşır. Sabit bir hız seçebilir ya da pompanızın katalogdaki eğrisini girebilirsiniz. Flanşlı parçalar (KF, ISO-K/F, CF), flanşın tipik iç çapında borular olarak hesaplanır: dirsek ve T parça kolları d + 25 mm, sürgülü vanalar 0,3·d + 45 mm yüzden yüze boy, köşe vanalar keskin dönüşlü bir dirsek olarak alınır. Gerçek parçaların iç çapını ve boylarını kontrol edin.</li>
 <li><b>Gaz bileşimi ve havalandırma (kitapta yok).</b> Her gaz kaynağının tipik bir bileşimi vardır: fırınlanmamış metaller, cam ve seramik %85 su buharı, %5 hidrojen, %10 CO, CO₂ ve hidrokarbonlar; fırınlanmış metaller %85 hidrojen; polimerler %70 su buharı; kaçaklar ve geçirgenlik hava. Kısmi basınçlar, vakuma alma simülasyonunun tüm gazlar için aynı olan hızıyla V·dp_i/dt = Q_i − S·p_i denklemini izler. Havalandırma: 1 atm'den ideal bir orifisten izentropik akış (boşalma katsayısı 1), kritik basınç oranının (hava için 0,53) altında kritik akış; haznedeki gaz duvar sıcaklığında.</li>
 <li><b>Cidar dayanımı (kitapta yer almaz).</b> Silindirler: uzun silindir sınırı 2E/(1−ν²)·(t/D)³ ile birlikte Windenburg–Trilling elastik burkulma formülü. Küreler: alt sınır olarak 0,25·E·(t/Rₒ)²; bu değer, varsayılan güvenlik katsayısı 4 ile ASME VIII-1 UG-28(d)'deki elastik izin verilen basınca eşittir. 1 atm yük altındaki düz plakalar: ankastre ya da basit mesnetli dikdörtgen ve dairesel plakalar için Roark formülleri. Portlar, flanşlar, kaynaklar ve takviyeler ilgili basınçlı kap standardına göre ayrıca kontrol edilmelidir.</li>
-<li><b>Kapsam dışı olanlar.</b> Gaz karışımları ve kısmi basınçlar, turbomoleküler pompaların sıkıştırma oranı, fırınlama sırasındaki desorpsiyon tepeleri, difüzyon denetimli gaz salımı, sanal kaçaklar, karmaşık geometrilerin iletkenliği (bunlar için sabit iletkenlik elemanını kullanın) ve ısıl transpirasyon.</li>
+<li><b>Kapsam dışı olanlar.</b> Gaza göre değişen pompalama hızları, turbomoleküler pompaların sıkıştırma oranı, fırınlama sırasındaki desorpsiyon tepeleri, difüzyon denetimli gaz salımı, sanal kaçaklar, karmaşık geometrilerin iletkenliği (bunlar için sabit iletkenlik elemanını kullanın) ve ısıl transpirasyon.</li>
 <li><b>Diğer kaynaklarla doğrulama.</b> Kitaptaki örneklere ek olarak testler, hesaplayıcıyı 20 °C'deki hava için standart el kitabı değerleriyle karşılaştırır (açıklık için cm² başına 11,6 L/s, uzun boru için 12,1·d³/l, Poiseuille akışı için 135·d⁴·p̄/l, boğulmuş akışta açıklık için cm² başına ≈ 20 L/s; d ve l cm, p̄ mbar cinsinden): tüm değerler %1 içinde uyumludur. Silindir burkulma basıncı, EN 13445-3'teki von Mises formülüyle %5 içinde uyumludur. Bilinen sapma: kitaptaki kısa boru katsayısı 4d/(4d + 3l), kesin Clausing değerlerinden %11'e kadar yüksektir; bu nedenle kısa boruların iletkenliği bir miktar iyimser hesaplanır.</li>
 </ul><!--/i18n:notes--></div>
       </details>
     </section>
   </main>
+
+  <section class="learn" id="learn" aria-labelledby="learn-title">
+    <div class="card">
+      <div class="card-head"><h2 id="learn-title">Vakum nasıl çalışır</h2><button type="button" class="btn btn-small" id="lesson-pause" hidden>Duraklat</button></div>
+      <p class="card-note">Birer dakikalık altı ders. Kaydırıcıları oynatın, sonra soruyu deneyin.</p>
+      <div class="lesson-tabs" id="lesson-tabs" role="tablist" aria-label="Dersler"><button type="button" role="tab" id="tab-scale" aria-controls="lesson-scale" data-tab="scale" aria-selected="true">Basınç ölçeği</button><button type="button" role="tab" id="tab-flow" aria-controls="lesson-flow" data-tab="flow" aria-selected="false">İki tür akış</button><button type="button" role="tab" id="tab-line" aria-controls="lesson-line" data-tab="line" aria-selected="false">Hat pompayı sınırlar</button><button type="button" role="tab" id="tab-outgas" aria-controls="lesson-outgas" data-tab="outgas" aria-selected="false">Duvarlar gaz salar</button><button type="button" role="tab" id="tab-seals" aria-controls="lesson-seals" data-tab="seals" aria-selected="false">Kauçuk hava geçirir</button><button type="button" role="tab" id="tab-leak" aria-controls="lesson-leak" data-tab="leak" aria-selected="false">Kaçak mı, gaz salımı mı?</button></div>
+      <article class="lesson" role="tabpanel" id="lesson-scale" data-lesson="scale" aria-labelledby="tab-scale">
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Basınç<input type="range" data-val="scale" min="-5" max="10" step="0.1" value="-5"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Basınç ölçeği</h3>
+          <p>Vakum hiçbir zaman boş değildir. Bu ölçekte her on katlık adımda gazın onda biri kalır; yine de 10⁻⁸ Pa'da her santimetreküpte yaklaşık iki milyon molekül bulunur.</p>
+          <div class="quiz"><b>Basınç 1000 kat düşüyor. Ortalama serbest yola ne olur?</b><div class="quiz-a"><button type="button" class="btn" data-right>1000 kat uzar</button><button type="button" class="btn">Aynı kalır</button><button type="button" class="btn">1000 kat kısalır</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-flow" data-lesson="flow" aria-labelledby="tab-flow" hidden>
+        <div class="lesson-pic">
+          <canvas class="viz" width="460" height="210" aria-hidden="true"></canvas>
+          <label>Basınç<input type="range" data-val="flow" min="-3" max="3" step="0.1" value="3"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>İki tür akış</h3>
+          <p>Yüksek basınçta moleküller çoğunlukla birbirleriyle çarpışır ve bir sıvı gibi akar. Düşük basınçta neredeyse hiç karşılaşmazlar: Duvardan duvara uçar ve pompaya yalnızca rastlantıyla ulaşırlar. Hangi durumun geçerli olduğunu Knudsen sayısı, yani ortalama serbest yolun boru çapına oranı söyler.</p>
+          <div class="quiz"><b>Moleküler akışta bir pompa molekülleri hazneden emebilir mi?</b><div class="quiz-a"><button type="button" class="btn">Evet, güçlü pompa daha çok çeker</button><button type="button" class="btn" data-right>Hayır, pompaya kendileri ulaşmalı</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-line" data-lesson="line" aria-labelledby="tab-line" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Çap<input type="range" data-val="line" min="16" max="200" step="1" value="40"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Hat pompayı sınırlar</h3>
+          <p>Dar bir kapı kalabalığı nasıl yavaşlatırsa pompalama hattı da pompayı öyle yavaşlatır. Moleküler akışta uzun bir borunun iletkenliği çapın küpüyle artar, uzunlukla azalır.</p>
+          <div class="quiz"><b>Pompanız uzun, dar bir borunun arkasında. Hangisi daha çok yardımcı olur?</b><div class="quiz-a"><button type="button" class="btn">İki kat hızlı bir pompa</button><button type="button" class="btn" data-right>İki kat geniş bir boru</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-outgas" data-lesson="outgas" aria-labelledby="tab-outgas" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Pompalama süresi<input type="range" data-val="outgas" min="0" max="4" step="0.05" value="1"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Duvarlar gaz salar</h3>
+          <p>Her yüzeyde yavaşça ayrılan ince bir su tabakası bulunur. Salım hızı yaklaşık 1/t ile düşer: On kat daha uzun pompalamak yaklaşık on kat daha az gaz bırakır. 150 ila 250 °C'de fırınlama, aylar sürecek işi bir iki günde yapar.</p>
+          <div class="quiz"><b>10 saat sonra duvarlar basıncı 10⁻⁵ Pa'da tutuyor. Basınç ne zaman 10⁻⁶ Pa olur?</b><div class="quiz-a"><button type="button" class="btn">Yaklaşık 11 saat sonra</button><button type="button" class="btn">Yaklaşık 20 saat sonra</button><button type="button" class="btn" data-right>Yaklaşık 100 saat sonra</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-seals" data-lesson="seals" aria-labelledby="tab-seals" hidden>
+        <div class="lesson-pic">
+          <canvas class="viz" width="460" height="210" aria-hidden="true"></canvas>
+          <div class="seg seg-wide" role="radiogroup" aria-label="Conta"><button type="button" role="radio" aria-checked="true" data-seal="single">Tek O-ring</button><button type="button" role="radio" aria-checked="false" data-seal="double">İki, arası pompalı</button><button type="button" role="radio" aria-checked="false" data-seal="metal">Metal conta</button></div>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Kauçuk hava geçirir</h3>
+          <p>Elastomer bir O-ring gaz geçirmez değildir. Hava kauçukta çözünür, içinden ilerler ve hazne var oldukça vakum tarafından çıkar. Arası pompalanan ikinci bir halka veya metal conta bunun neredeyse tamamını durdurur.</p>
+          <div class="quiz"><b>Yeterince uzun pompalarsanız O-ring'den geçen hava tükenir mi?</b><div class="quiz-a"><button type="button" class="btn">Evet, birkaç gün sonra</button><button type="button" class="btn" data-right>Hayır, gelmeye devam eder</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <article class="lesson" role="tabpanel" id="lesson-leak" data-lesson="leak" aria-labelledby="tab-leak" hidden>
+        <div class="lesson-pic">
+          <div class="drawing viz"></div>
+          <label>Kaçağın payı<input type="range" data-val="leak" min="0" max="100" step="1" value="0"></label>
+          <p class="lesson-read"></p>
+        </div>
+        <div class="lesson-text">
+          <h3>Kaçak mı, gaz salımı mı?</h3>
+          <p>Pompaya giden vanayı kapatın ve basıncın yükselişini izleyin. Duvarlardan gelen gaz önce hızlıdır, sonra yataylaşır. Kaçak ise düz bir çizgide sürer.</p>
+          <button type="button" class="btn lesson-more" id="lesson-ror">Kendi ölçümlerinizi sınayın</button>
+          <div class="quiz"><b>Basınç bir saat boyunca dümdüz bir çizgide yükseliyor. İlk neden şüphelenirsiniz?</b><div class="quiz-a"><button type="button" class="btn" data-right>Kaçak</button><button type="button" class="btn">Gaz salan duvarlar</button></div><p class="quiz-out" role="status"></p></div>
+        </div>
+      </article>
+      <div class="lesson-foot"><div class="lesson-meter"><i id="lesson-bar"></i></div><span id="lesson-progress"></span></div>
+    </div>
+  </section>
 
   <footer class="site-footer">
     <span>© 2026 E. Tozlu</span>
@@ -365,7 +476,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Kapat" aria-label="Kapat">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakum Haznesi Hesaplayıcısı</h2><p>Sürüm 1.4 · E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakum Haznesi Hesaplayıcısı</h2><p>Sürüm 1.5 · E. Tozlu</p></div></div>
 <p>Vakum haznesi ve pompalama sistemi tasarımına yönelik, tarayıcıda çalışan ücretsiz bir araçtır. Gaz salımı, contalardan permeasyon ve kaçakların oluşturduğu gaz yükünü hesaplar; pompalama hatlarının iletkenliğini ve etkin pompalama hızını belirler; atmosfer basıncından başlayan vakuma alma sürecini benzetimle hesaplar ve cidarların çökme dayanımını denetler. Tüm hesaplamalar tarayıcınızda yapılır.</p>
 <p>Formüller, malzeme verileri ve çözümlü örnekler Bart Suurmeijer, Theo Mulder ve Jan Verhoeven'in <i>Vacuum Science and Technology</i> adlı ders kitabından alınmıştır; adım adım hesaplamada verilen denklem numaraları bu kitaptaki numaralarla aynıdır. Cidar dayanımı denetiminde Roark'ın plaka formülleri ile Windenburg–Trilling burkulma formülü kullanılır. Araç, yazarlar veya yayıneviyle bağlantılı değildir ve onlar tarafından onaylanmamıştır.</p>
 <p>E. Tozlu tarafından geliştirilmiştir. Diğer mühendislik araçları ve projeler için: <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -418,7 +529,7 @@
 <li><a href="https://etd.gsfc.nasa.gov/capabilities/outgassing-database/" target="_blank" rel="noopener">NASA – Outgassing Data for Selecting Spacecraft Materials</a>: ASTM E595'e göre test edilmiş binlerce malzemeyi (yapıştırıcılar, elastomerler, plastikler, bantlar, kablolar) içeren, ücretsiz ve aranabilir bir veritabanı. TML (toplam kütle kaybı, %) ve CVCM (toplanan uçucu yoğuşabilir madde, %) değerlerini verir; bunlar malzeme seçimine yönelik eleme değerleridir, gaz salımı hızı değildir ve hesaplayıcıya doğrudan girilemez.</li>
 <li><a href="https://arxiv.org/abs/2006.01574" target="_blank" rel="noopener">V. Baglin – Cryopumping and Vacuum Systems</a>: CERN Hızlandırıcı Okulu dersi (2020): yakalayıcı ve kriyojenik pompalar ile bunların büyük ölçekli gerçek bir sisteme (LHC) uygulanması.</li>
 <li><a href="https://ntrs.nasa.gov/citations/20205011530" target="_blank" rel="noopener">NASA SP-8007 – Buckling of Thin-Walled Circular Cylinders (2020)</a>: Kabuk burkulması ve azaltma katsayıları üzerine NASA tasarım kılavuzu; cidar dayanımı hesabının arka planı.</li>
-<li>Wikipedia'da kısa tanımlar: <a href="https://en.wikipedia.org/wiki/Vacuum" target="_blank" rel="noopener">Vacuum</a>, <a href="https://en.wikipedia.org/wiki/Mean_free_path" target="_blank" rel="noopener">Ortalama serbest yol</a>, <a href="https://en.wikipedia.org/wiki/Knudsen_number" target="_blank" rel="noopener">Knudsen number</a>, <a href="https://en.wikipedia.org/wiki/Free_molecular_flow" target="_blank" rel="noopener">Free molecular flow</a>, <a href="https://en.wikipedia.org/wiki/Outgassing" target="_blank" rel="noopener">Outgassing</a>, <a href="https://en.wikipedia.org/wiki/Vacuum_pump" target="_blank" rel="noopener">Vacuum pump</a>, <a href="https://en.wikipedia.org/wiki/Ultra-high_vacuum" target="_blank" rel="noopener">Ultra yüksek vakum</a>.</li>
+<li>Wikipedia'da kısa tanımlar: <a href="https://en.wikipedia.org/wiki/Vacuum" target="_blank" rel="noopener">Vakum</a>, <a href="https://en.wikipedia.org/wiki/Mean_free_path" target="_blank" rel="noopener">Ortalama serbest yol</a>, <a href="https://en.wikipedia.org/wiki/Knudsen_number" target="_blank" rel="noopener">Knudsen number</a>, <a href="https://en.wikipedia.org/wiki/Free_molecular_flow" target="_blank" rel="noopener">Free molecular flow</a>, <a href="https://en.wikipedia.org/wiki/Outgassing" target="_blank" rel="noopener">Gaz salımı</a>, <a href="https://en.wikipedia.org/wiki/Vacuum_pump" target="_blank" rel="noopener">Vacuum pump</a>, <a href="https://en.wikipedia.org/wiki/Ultra-high_vacuum" target="_blank" rel="noopener">Ultra yüksek vakum</a>.</li>
 </ul>
 <p class="about-meta">Bağlantılar harici web sitelerine yönlendirir; içeriklerinden ilgili yazarlar sorumludur.</p>
 <p class="about-meta">Basınçlar Pa, mbar ya da Torr olarak gösterilebilir; gaz akısı ve gaz salımı değerlerinin birimleri de bu seçime göre gösterilir.</p><!--/i18n:help--></div>
@@ -431,7 +542,7 @@
       <button type="button" role="radio" data-family="pressure" aria-checked="true">Basınç</button>
       <button type="button" role="radio" data-family="throughput" aria-checked="false">Throughput</button>
       <button type="button" role="radio" data-family="speed" aria-checked="false">Pompalama hızı</button>
-      <button type="button" role="radio" data-family="outg" aria-checked="false">Outgassing</button>
+      <button type="button" role="radio" data-family="outg" aria-checked="false">Gaz salımı</button>
       <button type="button" role="radio" data-family="length" aria-checked="false">Uzunluk</button>
       <button type="button" role="radio" data-family="temp" aria-checked="false">Sıcaklık</button>
       <button type="button" role="radio" data-family="volume" aria-checked="false">Hacim</button>
@@ -475,16 +586,19 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=9"></script>
-  <script src="../js/i18n.js?v=9"></script>
-  <script src="../js/data.js?v=9"></script>
-  <script src="../js/physics.js?v=9"></script>
-  <script src="../js/presets.js?v=9"></script>
-  <script src="../js/steps.js?v=9"></script>
-  <script src="../js/drawing.js?v=9"></script>
-  <script src="../js/ror.js?v=9"></script>
-  <script src="../js/charts.js?v=9"></script>
-  <script src="../js/report.js?v=9"></script>
-  <script src="../js/app.js?v=9"></script>
+  <script src="../js/units.js?v=10"></script>
+  <script src="../js/i18n.js?v=10"></script>
+  <script src="../js/data.js?v=10"></script>
+  <script src="../js/physics.js?v=10"></script>
+  <script src="../js/presets.js?v=10"></script>
+  <script src="../js/steps.js?v=10"></script>
+  <script src="../js/drawing.js?v=10"></script>
+  <script src="../js/ror.js?v=10"></script>
+  <script src="../js/charts.js?v=10"></script>
+  <script src="../js/cursor.js?v=10"></script>
+  <script src="../js/player.js?v=10"></script>
+  <script src="../js/learn.js?v=10"></script>
+  <script src="../js/report.js?v=10"></script>
+  <script src="../js/app.js?v=10"></script>
 </body>
 </html>
