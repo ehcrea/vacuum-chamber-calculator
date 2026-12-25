@@ -2,7 +2,7 @@
 
 A free, browser-based tool for designing a vacuum chamber and its pumping system.
 
-**Live:** https://ehcrea.github.io/vacuum-chamber-calculator/
+**Live:** https://tools.ehcrea.com/vacuum-chamber-calculator/
 
 ## Features
 

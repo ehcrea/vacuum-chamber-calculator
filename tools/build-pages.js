@@ -15,7 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const I18N = require('../js/i18n.js');
 
-const BASE = 'https://ehcrea.github.io/vacuum-chamber-calculator/';
+const BASE = 'https://tools.ehcrea.com/vacuum-chamber-calculator/';
 const ROOT = path.join(__dirname, '..');
 const LANGS = Object.keys(I18N.LANGS); // en first
 const OG_LOCALE = { en: 'en_US', de: 'de_DE', nl: 'nl_NL', tr: 'tr_TR', es: 'es_ES' };
