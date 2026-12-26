@@ -634,7 +634,7 @@
     renderStarters();
     const sel = $('#preset');
     sel.textContent = '';
-    sel.appendChild(new Option(t('Load application example…'), ''));
+    sel.appendChild(new Option(t('Load example…'), ''));
     for (const g of Presets.GROUPS) {
       const og = document.createElement('optgroup');
       og.label = t(g.name);
