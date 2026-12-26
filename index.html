@@ -44,8 +44,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="css/style.css?v=11">
-  <link rel="stylesheet" href="css/suite.css?v=11">
+  <link rel="stylesheet" href="css/style.css?v=12">
+  <link rel="stylesheet" href="css/suite.css?v=12">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -105,8 +105,8 @@
   <main class="layout">
     <!-- ================= INPUTS ================= -->
     <form class="inputs" id="form" autocomplete="off" novalidate>
-      <fieldset>
-        <legend><span class="step">1</span>Chamber</legend>
+      <fieldset aria-labelledby="group-1">
+        <div class="fs-title" id="group-1"><span class="step">1</span>Chamber</div>
         <div class="layout-picker" role="radiogroup" aria-label="Chamber shape" id="shape-picker">
           <button type="button" role="radio" data-shape="cyl" aria-checked="true">
             <svg viewBox="0 0 60 36" aria-hidden="true"><path d="M10 6H50V30H10Z"/><path class="metal" d="M10 6V30M50 6V30"/></svg>
@@ -144,8 +144,8 @@
         <p class="hint" id="geo-hint"></p>
       </fieldset>
 
-      <fieldset>
-        <legend><span class="step">2</span>Pressure &amp; gas</legend>
+      <fieldset aria-labelledby="group-2">
+        <div class="fs-title" id="group-2"><span class="step">2</span>Pressure &amp; gas</div>
         <div class="grid2">
           <label><span class="lt">Target base pressure <span class="tip" tabindex="0" title="Pressure the chamber must reach (without process gas). Its vacuum range decides the pump type and the seals.">ⓘ</span></span> <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="target" data-q="pressure"></label>
           <label><span class="lt">Pumping time <span class="tip" tabindex="0" title="Time after the start of pumping at which the pressure and the outgassing load are evaluated. Outgassing falls roughly as 1/t, so a longer pumping time gives a lower pressure.">ⓘ</span></span> <span class="u" data-unit="time"></span><input type="number" step="any" min="0" data-key="tEval" data-q="time"></label>
@@ -162,8 +162,8 @@
         <p class="hint" id="range-hint"></p>
       </fieldset>
 
-      <fieldset>
-        <legend><span class="step">3</span>Gas loads</legend>
+      <fieldset aria-labelledby="group-3">
+        <div class="fs-title" id="group-3"><span class="step">3</span>Gas loads</div>
         <div class="grid2">
           <label><span class="lt">Wall surface <span class="tip" tabindex="0" title="Outgassing of metal walls after 1 h of pumping (figure 10.1): ultraclean 10⁻⁶, normally cleaned 10⁻⁵, rusty 10⁻⁴ Pa·m³/(s·m²), falling as 1/t.">ⓘ</span></span>
             <select data-key="surface">
@@ -189,8 +189,8 @@
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend><span class="step">4</span>Roughing pump</legend>
+      <fieldset aria-labelledby="group-4">
+        <div class="fs-title" id="group-4"><span class="step">4</span>Roughing pump</div>
         <div class="grid2">
           <label>Pump type
             <select data-key="roughType" id="roughType"></select>
@@ -217,8 +217,8 @@
         <button type="button" class="btn btn-small" data-add-line="roughLine">+ Add element</button>
       </fieldset>
 
-      <fieldset>
-        <legend><span class="step">5</span>High-vacuum pump</legend>
+      <fieldset aria-labelledby="group-5">
+        <div class="fs-title" id="group-5"><span class="step">5</span>High-vacuum pump</div>
         <div class="grid2">
           <label>Pump type
             <select data-key="hvType" id="hvType"></select>
@@ -247,8 +247,8 @@
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend><span class="step">6</span>Strength</legend>
+      <fieldset aria-labelledby="group-6">
+        <div class="fs-title" id="group-6"><span class="step">6</span>Strength</div>
         <div class="grid2">
           <label><span class="lt">Safety factor, buckling <span class="tip" tabindex="0" title="Ratio of the elastic buckling pressure to the atmospheric load. Thin shells are imperfection-sensitive: 3 to 5 is usual.">ⓘ</span></span><input type="number" step="any" min="1" data-key="sfB" data-q="num"></label>
           <label><span class="lt">Safety factor, yield <span class="tip" tabindex="0" title="Allowed stress = yield strength / safety factor.">ⓘ</span></span><input type="number" step="any" min="1" data-key="sfY" data-q="num"></label>
@@ -589,20 +589,20 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="js/units.js?v=11"></script>
-  <script src="js/i18n.js?v=11"></script>
-  <script src="js/data.js?v=11"></script>
-  <script src="js/physics.js?v=11"></script>
-  <script src="js/presets.js?v=11"></script>
-  <script src="js/steps.js?v=11"></script>
-  <script src="js/drawing.js?v=11"></script>
-  <script src="js/ror.js?v=11"></script>
-  <script src="js/charts.js?v=11"></script>
-  <script src="js/cursor.js?v=11"></script>
-  <script src="js/player.js?v=11"></script>
-  <script src="js/learn.js?v=11"></script>
-  <script src="js/report.js?v=11"></script>
-  <script src="js/app.js?v=11"></script>
-<script src="js/suite.js?v=11" data-tool="vac"></script>
+  <script src="js/units.js?v=12"></script>
+  <script src="js/i18n.js?v=12"></script>
+  <script src="js/data.js?v=12"></script>
+  <script src="js/physics.js?v=12"></script>
+  <script src="js/presets.js?v=12"></script>
+  <script src="js/steps.js?v=12"></script>
+  <script src="js/drawing.js?v=12"></script>
+  <script src="js/ror.js?v=12"></script>
+  <script src="js/charts.js?v=12"></script>
+  <script src="js/cursor.js?v=12"></script>
+  <script src="js/player.js?v=12"></script>
+  <script src="js/learn.js?v=12"></script>
+  <script src="js/report.js?v=12"></script>
+  <script src="js/app.js?v=12"></script>
+<script src="js/suite.js?v=12" data-tool="vac"></script>
 </body>
 </html>

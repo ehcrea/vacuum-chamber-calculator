@@ -115,8 +115,8 @@ fieldset {
   margin: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius);
   background: var(--surface); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px;
 }
-legend { font-weight: 600; padding: 0 6px; margin-left: -6px; display: flex; align-items: center; gap: 8px; float: left; width: 100%; margin-bottom: 2px; }
-legend + * { clear: both; }
+legend, .fs-title { font-weight: 600; padding: 0 6px; margin-left: -6px; display: flex; align-items: center; gap: 8px; float: left; width: 100%; margin-bottom: 2px; }
+legend + *, .fs-title + * { clear: both; }
 .step {
   display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
   background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700;
@@ -610,3 +610,6 @@ svg.schem.compact .small { font-size: 12.5px; } svg.schem.compact .lbl { font-si
 @media (prefers-reduced-motion: reduce) { .scale-now, .scale-target, .lesson-meter i, .starters button, svg.schem .iso path { transition: none; } }
 @media (prefers-reduced-motion: no-preference) { .play-story.in { animation: story .35s ease-out; } @keyframes story { from { opacity: .2; transform: translateY(4px); } } }
 @media print { .starter, .sections, .learn, .player, .chart-hint, .chart-tip, .scene canvas, svg .cursor { display: none; } }
+
+/* the calculation table scrolls inside its card on a phone */
+#steps { overflow-x: auto; }

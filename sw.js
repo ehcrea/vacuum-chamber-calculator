@@ -10,7 +10,7 @@
  *   the cache.
  */
 'use strict';
-const CACHE = "vacuum-chamber-calculator-ecbcbee68317";
+const CACHE = "vacuum-chamber-calculator-3c79f4bec922";
 const PREFIX = "vacuum-chamber-calculator-";
 const FILES = [
   "css/style.css",
