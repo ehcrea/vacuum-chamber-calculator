@@ -44,8 +44,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=16">
-  <link rel="stylesheet" href="../css/suite.css?v=16">
+  <link rel="stylesheet" href="../css/style.css?v=17">
+  <link rel="stylesheet" href="../css/suite.css?v=17">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -57,7 +57,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vacuümkamer-calculator</h1>
-        <p class="subtitle">Gaslast · geleiding · afpompen · wandcontrole · v1.6</p>
+        <p class="subtitle">Gaslast · geleiding · afpompen · wandcontrole · v1.7</p>
       </div>
     </div>
     <div class="toolbar">
@@ -228,7 +228,7 @@
           <label>Pomptype
             <select data-key="hvType" id="hvType"></select>
           </label>
-          <label data-show="hv"><span class="lt">Pompsnelheid <span class="tip" tabindex="0" title="Pompsnelheid aan de inlaat voor het gekozen gas, uit het gegevensblad.">ⓘ</span></span> <span class="u" data-unit="speed"></span><input type="number" step="any" min="0" data-key="hvS" data-q="speed"></label>
+          <label data-show="hv"><span class="lt">Pompsnelheid <span class="tip" tabindex="0" title="Pompsnelheid aan de inlaat voor stikstof of lucht, of voor het gekozen gas, uit het gegevensblad. NEG-pompen zijn vaak genoemd naar hun waterstofsnelheid: vul de stikstofsnelheid in.">ⓘ</span></span> <span class="u" data-unit="speed"></span><input type="number" step="any" min="0" data-key="hvS" data-q="speed"></label>
           <label data-show="hv">Einddruk <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvPu" data-q="pressure"></label>
           <label data-show="hv"><span class="lt">Pompsnelheidscurve <span class="tip" tabindex="0" title="Hoe de pompsnelheid verandert met de inlaatdruk. Typisch: een algemene datasheetvorm voor dit pomptype. Uit de datasheet: voer de curve van uw eigen pomp in.">ⓘ</span></span>
             <select data-key="hvCurve">
@@ -237,6 +237,16 @@
               <option value="sheet">Uit de datasheet</option>
             </select>
           </label>
+          <label data-show="hv"><span class="lt">Snelheid per gas <span class="tip" tabindex="0" title="Pompen verpompen niet elk gas even snel. Typisch: gepubliceerde verhoudingen voor dit pomptype. Eigen waarden: procent van de stikstofsnelheid, uit het gegevensblad.">ⓘ</span></span>
+            <select data-key="hvGas">
+              <option value="typ">Typisch voor dit pomptype</option>
+              <option value="same">Gelijk voor alle gassen</option>
+              <option value="own">Eigen waarden</option>
+            </select>
+          </label>
+          <label data-show="hvOwn">Waterdamp <span class="u">[%]</span><input type="number" step="any" min="0" data-key="hvKH2O" data-q="num"></label>
+          <label data-show="hvOwn">Waterstof <span class="u">[%]</span><input type="number" step="any" min="0" data-key="hvKH2" data-q="num"></label>
+          <label data-show="hvOwn">CO, CO₂, koolwaterstoffen <span class="u">[%]</span><input type="number" step="any" min="0" data-key="hvKother" data-q="num"></label>
           <label data-show="hv"><span class="lt">Omschakeldruk <span class="tip" tabindex="0" title="Druk waarbij de voorvacuümklep sluit en de hoogvacuümklep opent.">ⓘ</span></span> <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvCross" data-q="pressure"></label>
           <label data-show="backed"><span class="lt">Max. voorvacuümdruk <span class="tip" tabindex="0" title="Hoogste voorvacuümdruk aan de pompuitlaat: ongeveer 10 Pa voor turbopompen, de kritische voorvacuümdruk (≈20 Pa) voor diffusiepompen.">ⓘ</span></span> <span class="u" data-unit="pressure"></span><input type="number" step="any" min="0" data-key="hvBacking" data-q="pressure"></label>
           <label data-show="hv"><span class="lt">Diameter inlaatflens <span class="tip" tabindex="0" title="De moleculaire geleiding van de inlaatopening begrenst de snelheid van elke pomp op deze flens (opgave 4-5).">ⓘ</span></span> <span class="u" data-unit="length"></span><input type="number" step="any" min="0" data-key="hvFlange" data-q="length"></label>
@@ -313,7 +323,8 @@
         <div class="drawing chart" id="comp-chart"></div>
         <div class="share-bar" id="comp-bar"></div>
         <p class="card-note" id="comp-text"></p>
-        <p class="card-note">Typische samenstelling van elke bron: niet-uitgestookte metaal-, glas- en keramiekoppervlakken geven vooral waterdamp af, uitgestookte metalen vooral waterstof, polymeren water en organische dampen; lekken en permeatie brengen lucht binnen. Alle gassen worden hier met dezelfde snelheid gepompt, terwijl echte pompen per gas verschillen (turbo- en cryopompen pompen waterstof slechter, cryopompen water veel sneller). Een restgasanalysator toont de werkelijke samenstelling.</p>
+        <div class="table-wrap" id="gas-speeds" data-i18n-skip></div>
+        <p class="card-note">Typische samenstelling van elke bron: niet-uitgestookte metaal-, glas- en keramiekoppervlakken geven vooral waterdamp af, uitgestookte metalen vooral waterstof, polymeren water en organische dampen; lekken en permeatie brengen lucht binnen. Een restgasanalysator toont de werkelijke samenstelling.</p>
       </div>
 
       <div class="grid-cards">
@@ -382,10 +393,11 @@
 <li><b>Afpompen.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), geïntegreerd met exponentiële stappen (7.4, 7.7); de pompsnelheid daalt als S₀·(1 − p_u/p) (7.8), het debiet is begrensd door gesmoorde stroming in de nauwste doorsnede van de leiding, een optionele rootspomp neemt over onder zijn inschakeldruk en de hoogvacuümpomp bij de omschakeldruk. De 1/t-wet wordt met een waarschuwing voorbij zijn geldigheid van enkele tientallen uren geëxtrapoleerd.</li>
 <li><b>Pompen.</b> Einddrukken, werkgebieden en typische snelheden uit de tabellen van hoofdstuk 4; het werkgebied eindigt 5 tot 10 keer boven de einddruk. Voorpomp: S_b ≥ Q_max/p_b,max (opgaven 4-3, 4-6).</li>
 <li><b>Snelheidscurves en flenzen (niet uit het boek).</b> Standaard volgt elke pomp een typische curve voor zijn type, algemene vormen uit datasheets van fabrikanten: turbopompen verliezen snelheid boven ongeveer 10⁻¹ Pa, diffusiepompen raken overbelast boven ongeveer 10⁻¹ Pa, ionenpompen zijn het snelst rond 10⁻⁴ Pa. U kunt een constante snelheid kiezen of de curve uit de datasheet van uw pomp invoeren. Flensonderdelen (KF, ISO-K/F, CF) worden berekend als buizen met de typische binnendiameter van de flens: benen van bochten en T-stukken d + 25 mm, schuifafsluiters 0,3·d + 45 mm inbouwlengte, hoekkleppen als een bocht met een scherpe hoek. Controleer de binnendiameter en lengtes van de werkelijke onderdelen.</li>
+<li><b>Snelheid per gas (niet uit het boek).</b> Bij moleculaire stroming heeft elk gas een eigen pompsnelheid en geleiding, C ∝ 1/√M; bij viskeuze stroming bewegen alle gassen samen. Typische snelheden ten opzichte van stikstof, uit fabrikantgegevens en tabellen van de US Particle Accelerator School: turbo H₂ 0,85, hybride en moleculair H₂ 0,6, diffusie H₂ 1,25, cryo H₂O 2,7 en H₂ 1,65, ionen H₂O 1,2 en H₂ 1,9, NEG H₂O 1,5, H₂ 2,5 en CO 1,75, titaan H₂O 2,1, H₂ 0,75 en CO/CO₂ 1,8. De waterstofwaarde van de moleculaire pomp en de waterwaarden van de turbo-, moleculaire, diffusie- en NEG-pomp zijn schattingen. Getters worden trager naarmate ze verzadigen. Afzonderlijke pompen verschillen: vul eigen percentages in als u het gegevensblad hebt.</li>
 <li><b>Vacuümgebieden.</b> De grenzen volgen ISO 3529-1:2019: grof vacuüm boven 100 Pa, fijn tot 0,1 Pa, hoog tot 10⁻⁶ Pa, ultrahoog tot 10⁻⁹ Pa en extreem hoog daaronder. Het boek gebruikt oudere grenzen (figuur 5.1).</li>
-<li><b>Gassamenstelling en beluchten (niet uit het boek).</b> Elke gasbron heeft een typische samenstelling: niet-uitgestookte metalen, glas en keramiek 85 % waterdamp, 5 % waterstof, 10 % CO, CO₂ en koolwaterstoffen; uitgestookte metalen 85 % waterstof; polymeren 70 % waterdamp; lekken en permeatie lucht. De partiële drukken volgen V·dp_i/dt = Q_i − S·p_i met de snelheid van de afpompsimulatie, gelijk voor alle gassen. Beluchten: isentrope stroming door een ideale opening vanuit 1 atm (uitstroomcoëfficiënt 1), gesmoord onder de kritische drukverhouding (0,53 voor lucht), met het gas in de kamer op wandtemperatuur.</li>
+<li><b>Gassamenstelling en beluchten (niet uit het boek).</b> Elke gasbron heeft een typische samenstelling: niet-uitgestookte metalen, glas en keramiek 85 % waterdamp, 5 % waterstof, 10 % CO, CO₂ en koolwaterstoffen; uitgestookte metalen 85 % waterstof; polymeren 70 % waterdamp; lekken en permeatie lucht. De partiële drukken volgen V·dp_i/dt = Q_i − S_i·p_i met de snelheid voor elk gas; de totale druk is hun som plus de einddruk van de pomp. Beluchten: isentrope stroming door een ideale opening vanuit 1 atm (uitstroomcoëfficiënt 1), gesmoord onder de kritische drukverhouding (0,53 voor lucht), met het gas in de kamer op wandtemperatuur.</li>
 <li><b>Wandsterkte (niet in het boek).</b> Cilinders: elastische knik volgens Windenburg–Trilling met de grens voor lange cilinders 2E/(1−ν²)·(t/D)³; bollen: 0,25·E·(t/Rₒ)², een ondergrens die met de standaardveiligheidsfactor 4 gelijk is aan de elastische toelaatbare druk volgens ASME VIII-1 UG-28(d); vlakke platen onder 1 atm: formules van Roark voor ingeklemde of vrij opgelegde rechthoekige en ronde platen. Aansluitingen, flenzen, lassen en verstijvingen vragen een aparte toets aan de geldende drukvatnorm.</li>
-<li><b>Niet inbegrepen.</b> Verschillende pompsnelheden per gas, compressieverhouding van turbopompen, desorptiepieken bij uitstoken, diffusiebegrensde ontgassing, virtuele lekken, geleiding van complexe geometrieën (gebruik een element met vaste geleiding), thermische transpiratie.</li>
+<li><b>Niet inbegrepen.</b> Compressieverhouding van turbopompen, desorptiepieken bij uitstoken, diffusiebegrensde ontgassing, virtuele lekken, geleiding van complexe geometrieën (gebruik een element met vaste geleiding), thermische transpiratie.</li>
 <li><b>Controle met andere bronnen.</b> Naast de voorbeelden uit het boek vergelijken de tests de calculator met standaardwaarden uit handboeken voor lucht bij 20 °C (opening 11,6 L/s per cm², lange buis 12,1·d³/l, Poiseuille 135·d⁴·p̄/l, gesmoorde opening ≈ 20 L/s per cm²; d en l in cm, p̄ in mbar): alle komen binnen 1 % overeen. Cilinderknik komt binnen 5 % overeen met de formule van von Mises uit EN 13445-3. Bekende afwijking: de korte-buisfactor 4d/(4d + 3l) van het boek ligt tot ongeveer 11 % boven de exacte Clausing-waarden, dus geleidingen van korte buizen zijn iets optimistisch.</li>
 </ul><!--/i18n:notes--></div>
       </details>
@@ -485,7 +497,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Sluiten" aria-label="Sluiten">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuümkamer-calculator</h2><p>Versie 1.6 · door E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuümkamer-calculator</h2><p>Versie 1.7 · door E. Tozlu</p></div></div>
 <p>Een gratis browsertool voor het ontwerpen van een vacuümkamer en het pompsysteem. De tool telt de gaslast op uit ontgassing, permeatie door afdichtingen en lekken, berekent de geleiding van de pompleidingen en de effectieve pompsnelheid, simuleert het afpompen vanaf atmosfeer en controleert de wanden op bezwijken. Alle berekeningen draaien in uw browser.</p>
 <p>De formules, materiaalgegevens en uitgewerkte voorbeelden komen uit het leerboek <i>Vacuum Science and Technology</i> van Bart Suurmeijer, Theo Mulder en Jan Verhoeven; de vergelijkingsnummers in de stapsgewijze berekening verwijzen daarnaar. De wandcontrole gebruikt de plaatformules van Roark en de knikformule van Windenburg–Trilling. Niet gelieerd aan of goedgekeurd door de auteurs of de uitgever.</p>
 <p>Gemaakt door E. Tozlu. Meer engineeringtools en projecten op <a href="https://tools.ehcrea.com" target="_blank" rel="noopener">tools.ehcrea.com</a> en <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -600,20 +612,20 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=16"></script>
-  <script src="../js/i18n.js?v=16"></script>
-  <script src="../js/data.js?v=16"></script>
-  <script src="../js/physics.js?v=16"></script>
-  <script src="../js/presets.js?v=16"></script>
-  <script src="../js/steps.js?v=16"></script>
-  <script src="../js/drawing.js?v=16"></script>
-  <script src="../js/ror.js?v=16"></script>
-  <script src="../js/charts.js?v=16"></script>
-  <script src="../js/cursor.js?v=16"></script>
-  <script src="../js/player.js?v=16"></script>
-  <script src="../js/learn.js?v=16"></script>
-  <script src="../js/report.js?v=16"></script>
-  <script src="../js/app.js?v=16"></script>
-<script src="../js/suite.js?v=16" data-tool="vac"></script>
+  <script src="../js/units.js?v=17"></script>
+  <script src="../js/i18n.js?v=17"></script>
+  <script src="../js/data.js?v=17"></script>
+  <script src="../js/physics.js?v=17"></script>
+  <script src="../js/presets.js?v=17"></script>
+  <script src="../js/steps.js?v=17"></script>
+  <script src="../js/drawing.js?v=17"></script>
+  <script src="../js/ror.js?v=17"></script>
+  <script src="../js/charts.js?v=17"></script>
+  <script src="../js/cursor.js?v=17"></script>
+  <script src="../js/player.js?v=17"></script>
+  <script src="../js/learn.js?v=17"></script>
+  <script src="../js/report.js?v=17"></script>
+  <script src="../js/app.js?v=17"></script>
+<script src="../js/suite.js?v=17" data-tool="vac"></script>
 </body>
 </html>

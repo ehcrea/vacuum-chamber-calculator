@@ -283,6 +283,30 @@
     return { Q, S0, pu, C, choked, Seff: isFinite(C) ? seff(S0, C) : S0 };
   }
 
+  // ---- speed per gas (not from the book)
+  const M_GAS = { H2O: 18.015e-3, H2: 2.016e-3, air: 28.96e-3, other: 28.01e-3 }; // "other" as CO
+  /** Speeds of the high-vacuum pump per gas relative to its nominal speed; null = one speed for all gases. */
+  function gasFactors(s) {
+    if (s.hvType === 'none' || !s.hvGas || s.hvGas === 'same') return null;
+    if (s.hvGas === 'own') return { H2O: s.hvKH2O / 100, H2: s.hvKH2 / 100, air: 1, other: s.hvKother / 100 };
+    return Data.hv(s.hvType).gas || { H2O: 1, H2: 1, air: 1, other: 1 };
+  }
+  /**
+   * Effective speed at the chamber per gas, from the pump speed S0 and the line conductance C of
+   * the main gas g. In molecular flow every gas moves on its own: C_i = C·√(M_g/M_i) (3.120) and the
+   * pump has its own speed k_i·S0. In viscous flow the gases move together at one speed; in between
+   * the weight w follows the Knudsen number of the line (d = its narrowest dimension).
+   */
+  function gasSpeeds(k, g, S0, C, p, d) {
+    const w = clamp((Math.log10(g.lam1 / Math.max(p, 1e-30) / d) + 2) / 2, 0, 1);
+    const out = {};
+    for (const i of SPECIES) {
+      const Si = S0 * (1 + w * (k[i] - 1)), Ci = isFinite(C) ? C * (1 + w * (Math.sqrt(g.M / M_GAS[i]) - 1)) : Infinity;
+      out[i] = { S: Si, C: Ci, Seff: isFinite(Ci) ? Si * Ci / (Si + Ci) : Si };
+    }
+    return out;
+  }
+
   /**
    * Pump-down simulation: V·dp/dt = Q_load(t) − Q_pump(p), exponential integration with
    * adaptive steps. Roughing until the crossover pressure, then the high-vacuum pump.
@@ -298,6 +322,10 @@
     if (pumps.hv && p <= pumps.hv.cross) out.tCross = 0;
     if (p <= s.target) out.tTarget = 0;
     const flow = (ph, x) => pumpFlow(s, g, pumps, ph, x);
+    // partial pressures; the chamber starts filled with air
+    const kGas = gasFactors(s), dLine = minLineDim(s.hvLine) || geo.d;
+    const sp = { H2O: [0], H2: [0], air: [p], other: [0] };
+    let part = { H2O: 0, H2: 0, air: p, other: 0 }, split = false;
     let steps = 0;
     while (t < tEnd && steps < 20000) {
       steps++;
@@ -311,13 +339,31 @@
       // p_eq = Q/S + p_u as p = p_eq + (p − p_eq)·e^(−S·Δt/V) (7.4), (7.7); S is taken at the
       // geometric mean pressure of the step and iterated
       const speed = (x) => { const f = flow(phase, x); return { S: Math.max(f.Q / Math.max(x - f.pu, x * 1e-12), 1e-15), pu: f.pu }; };
-      let pn = p, Sstep = 0;
-      for (let k = 0; k < 4; k++) {
-        const sp = speed(Math.sqrt(p * Math.max(pn, 1e-30)));
-        const peq = Qin / sp.S + sp.pu;
-        pn = peq + (p - peq) * Math.exp(-sp.S * dt / V);
-        Sstep = sp.S;
+      let pn = p, Sstep = 0, next = part;
+      const Qk = loadMix(s, tn, geo);
+      const relax = (k, S) => { const eq = Qk[k] / S; return eq + (part[k] - eq) * Math.exp(-S * dt / V); };
+      if (kGas && phase === 'hv') {
+        // each gas with its own speed; the total is their sum plus the ultimate pressure of the pump
+        if (!split) { part.air += Math.max(0, p - pumps.hv.pu - part.H2O - part.H2 - part.air - part.other); split = true; }
+        for (let k = 0; k < 4; k++) {
+          const pm = Math.sqrt(p * Math.max(pn, 1e-30)), f = flow(phase, pm);
+          const fall = f.choked ? f.Q / Math.max(f.Seff * (pm - f.pu), 1e-300) : 1;
+          const Sk = gasSpeeds(kGas, g, f.S0, f.C, pm, dLine);
+          next = {}; pn = f.pu;
+          for (const i of SPECIES) { next[i] = relax(i, Math.max(Sk[i].Seff * fall, 1e-15)); pn += next[i]; }
+          Sstep = f.Seff * fall;
+        }
+      } else {
+        for (let k = 0; k < 4; k++) {
+          const f = speed(Math.sqrt(p * Math.max(pn, 1e-30)));
+          const peq = Qin / f.S + f.pu;
+          pn = peq + (p - peq) * Math.exp(-f.S * dt / V);
+          Sstep = f.S;
+        }
+        next = {};
+        for (const i of SPECIES) next[i] = relax(i, Sstep);
       }
+      part = next;
       if (flow(phase, pn).choked) out.choked = true;
       // events (log-linear interpolation inside the step)
       const at = (target) => t + dt * Math.log(p / target) / Math.log(p / pn);
@@ -328,11 +374,13 @@
         out.tCross = t; phase = 'hv';
       }
       out.t.push(t); out.p.push(p); out.phase.push(phase); out.S.push(Sstep);
+      for (const i of SPECIES) sp[i].push(part[i]);
     }
     if (out.pEval === null) out.pEval = p;
     // can the roughing stage reach the crossover pressure at all?
     if (pumps.hv && out.tCross === null) out.crossBlocked = true;
     out.steps = steps;
+    out.sp = sp;
     return out;
   }
 
@@ -373,24 +421,6 @@
     }
     out.air += Math.max(0, s.leak || 0);
     return out;
-  }
-
-  /**
-   * Partial pressures during the pump-down: each gas follows V·dp_i/dt = Q_i(t) − S·p_i with
-   * the speed S of the simulation step, so they add up to the total pressure (the rest is the
-   * pump's own ultimate pressure). The chamber starts filled with air. All gases are pumped
-   * at the same speed; real pumps differ per gas (turbo and cryopumps pump H₂ worse, cryopumps
-   * pump water much faster).
-   */
-  function composition(s, geo, pd) {
-    const V = geo.V;
-    const sp = { H2O: [0], H2: [0], air: [pd.p[0]], other: [0] };
-    for (let i = 1; i < pd.t.length; i++) {
-      const S = pd.S[i], e = Math.exp(-S * (pd.t[i] - pd.t[i - 1]) / V);
-      const Q = loadMix(s, pd.t[i], geo);
-      for (const k of SPECIES) { const eq = Q[k] / S; sp[k].push(eq + (sp[k][i - 1] - eq) * e); }
-    }
-    return { t: pd.t, p: pd.p, sp };
   }
 
   /** Partial pressures and shares of the total at time tq (log interpolation). */
@@ -550,9 +580,31 @@
     const SeffMain = seff(pumpMain.S, mainLine.C);
 
     // base pressure at the evaluation time from the gas load, and required speeds for the target (§4.11.3)
-    const pBaseEval = loadsEval.total / SeffMain + pumpMain.pu;          // (3.124), (3.125)
-    const SeffReq = s.target > pumpMain.pu ? loadsEval.total / (s.target - pumpMain.pu) : Infinity;
-    const SpReq = SeffReq < mainLine.C ? 1 / (1 / SeffReq - 1 / mainLine.C) : Infinity; // (3.126) solved for Sp
+    let pBaseEval = loadsEval.total / SeffMain + pumpMain.pu;            // (3.124), (3.125)
+    let SeffReq = s.target > pumpMain.pu ? loadsEval.total / (s.target - pumpMain.pu) : Infinity;
+    let SpReq = SeffReq < mainLine.C ? 1 / (1 / SeffReq - 1 / mainLine.C) : Infinity; // (3.126) solved for Sp
+    // with a speed per gas: p = Σ Q_i/S_i + p_u
+    const kGas = gasFactors(s), Qgas = loadMix(s, s.tEval, geo);
+    const dHv = minLineDim(s.hvLine) || geo.d;
+    const sumP = (S, p) => { const q = gasSpeeds(kGas, g, S, mainLine.C, p, dHv); return SPECIES.reduce((a, i) => a + Qgas[i] / q[i].Seff, 0); };
+    if (kGas) {
+      const pt = Math.max(s.target, 1e-12);
+      pBaseEval = sumP(pumpMain.S, pt) + pumpMain.pu;
+      const room = s.target - pumpMain.pu;
+      SpReq = Infinity;
+      if (room > 0 && sumP(1e6, pt) < room) {
+        let lo = 1e-12, hi = 1e6;
+        for (let i = 0; i < 80; i++) { const m = Math.sqrt(lo * hi); if (sumP(m, pt) > room) lo = m; else hi = m; }
+        SpReq = hi;
+      }
+      SeffReq = isFinite(SpReq) ? seff(SpReq, mainLine.C) : Infinity;
+    }
+    let gasTable = null;
+    if (pumps.hv) {
+      const one = { S: pumpMain.S, C: mainLine.C, Seff: SeffMain };
+      const at = kGas ? gasSpeeds(kGas, g, pumpMain.S, mainLine.C, Math.max(s.target, 1e-12), dHv) : { H2O: one, H2: one, air: one, other: one };
+      gasTable = { k: kGas, Q: Qgas, at };
+    }
 
     // gas state at the target pressure (chamber and smallest line dimension)
     const lineD = minLineDim(pumps.hv ? s.hvLine : s.roughLine);
@@ -575,15 +627,19 @@
     let pProc = null;
     if (loadsEval.process > 0) {
       pProc = loadsEval.withProcess / SeffMain + pumpMain.pu;
-      for (let i = 0; i < 4; i++) pProc = loadsEval.withProcess / seff(speedAt(mainPump, pProc), lineC(pumps.hv ? s.hvLine : s.roughLine, g, pProc).C) + pumpMain.pu;
+      for (let i = 0; i < 4; i++) {
+        const Sp = speedAt(mainPump, pProc), Cp = lineC(pumps.hv ? s.hvLine : s.roughLine, g, pProc).C;
+        const base = kGas ? loadsEval.process / seff(Sp, Cp) + sumP(Sp, pProc) : loadsEval.withProcess / seff(Sp, Cp);
+        pProc = base + pumpMain.pu;
+      }
     }
 
     const struct = structure(s);
-    const comp = pd ? composition(s, geo, pd) : null;
+    const comp = pd ? { t: pd.t, p: pd.p, sp: pd.sp } : null;
     const res = {
       g, geo, pumps, hvType, roughType, loadsEval, pd, pEval, lineHv, lineRough, mainLine, SeffMain, pumpMain,
       comp, compEval: comp ? compositionAt(comp, s.tEval) : null, vent: venting(s, geo),
-      pBaseEval, pProc, SeffReq, SpReq, stTarget, stChamber, lineD, backing, suitable, suitableRough, struct,
+      gasTable, pBaseEval, pProc, SeffReq, SpReq, stTarget, stChamber, lineD, backing, suitable, suitableRough, struct,
       range: Data.range(s.target), rangeEval: Data.range(pEval),
       tau: geo.V / seff(speedAt(pumps.rough, ATM / 2), lineC(s.roughLine, g, ATM / 2).C),
     };
@@ -624,6 +680,7 @@
       if (s.target < 5 * s.hvPu) add('error', 'The target pressure is below the working range of the high-vacuum pump: its working range ends 5 to 10 times above the ultimate pressure ({pu}) (§4.2).', { pu: q('pressure', s.hvPu) });
       if (s.roughPu * 5 > s.hvCross) add('warn', 'The crossover pressure ({pc}) is less than 5× the ultimate pressure of the roughing pump ({pu}); its speed drops near the ultimate pressure, so roughing takes long.', { pc: q('pressure', s.hvCross), pu: q('pressure', s.roughPu) });
       if (r.backing && r.backing.Sreq > r.backing.Shave) add('error', 'The backing pump is too small: at the maximum working pressure the high-vacuum pump delivers {Q} and needs at least {S} of backing speed to stay below the maximum backing pressure of {pb} (exercises 4-3, 4-6).', { Q: q('throughput', r.backing.Qmax), S: q('roughS', r.backing.Sreq), pb: q('pressure', s.hvBacking) });
+      if (r.hvType.id === 'neg' || r.hvType.id === 'tsp') add('info', 'Getter pumps do not pump noble gases or methane. Air that leaks in contains about 1 % argon, which stays in the chamber: combine the getter with a small ion or turbo pump.');
       if (r.hvType.id === 'ion' && ['He', 'Ar', 'Ne', 'Kr', 'Xe', 'CH4'].includes(s.gas)) add('warn', 'Sputter-ion pumps pump noble gases and methane poorly (§4.10.3); use the pumping speed for this gas.');
       if (r.pProc !== null && r.hvType.range && r.pProc > r.hvType.range[0]) add('error', 'With the process gas flowing the chamber pressure rises to {p}, above the working range of the high-vacuum pump (up to {pm}). Throttle the pump or use a larger pump.', { p: q('pressure', r.pProc), pm: q('pressure', r.hvType.range[0]) });
       if (['ion', 'neg', 'tsp', 'cryo'].includes(r.hvType.id) && s.process > 0) add('info', 'Capture pumps store the pumped gas; a continuous process gas load limits their service life or needs regular regeneration (§4.10).');
@@ -725,7 +782,7 @@
 
   const Physics = {
     R, kB, NA, ATM, N_MONO,
-    gasProps, gasState, regime, loadMix, composition, compositionAt, venting, SPECIES, elementC, lineC, seff, geometry, outgRate, sealP, sealPermeation, gasLoads,
+    gasProps, gasState, regime, loadMix, gasFactors, gasSpeeds, compositionAt, venting, SPECIES, elementC, lineC, seff, geometry, outgRate, sealP, sealPermeation, gasLoads,
     pumpSet, pumpFlow, pumpDown, speedAt, curveAt, flangePart, rectPlate, circPlate, shellBuckling, sphereBuckling, structure, analyze,
     fmtSci, fmtNum, fmtTime,
   };

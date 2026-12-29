@@ -117,16 +117,28 @@
   ];
   const ROOTS = { name: 'Roots pump (single-stage)', pu: 1e-2, speed: [250, 30000], range: [1e3, 0.1], curve: [[1000, 0.6], [300, 0.9], [100, 1], [1, 1], [0.1, 0.7]] };
 
+  /*
+   * gas: pumping speed per gas relative to nitrogen or air. Not from the book. Sources:
+   *   turbo      H₂ 220 / N₂ 260 L/s (Pfeiffer HiPace 300)
+   *   hybrid     H₂ 170 / N₂ 255 and 125 / 245 L/s (HiPace 300 M and P)
+   *   cryo       water 4000, H₂ 2500, air 1500 L/s (CTI Cryo-Torr 8)
+   *   ion        noble diode: H₂ 160 %, H₂O and CO₂ 100 %, N₂ 85 % of nominal (USPAS 2015)
+   *   NEG        H₂ 200, CO 140, N₂ 80 L/s (SAES NEXTorr D 200-5, unsaturated)
+   *   Ti film    H₂ 2.6, H₂O 7.3, CO 8.2, CO₂ 4.7, N₂ 3.5 L/s per cm² at 300 K (USPAS 2019)
+   *   diffusion  H₂ 1.2–1.4 × air (Edwards, Varian catalogues)
+   * No published figure found, estimated: H₂ of the drag pump, water of the turbo, hybrid, drag
+   * and diffusion pumps (taken as nitrogen) and water of the NEG (taken a little below CO).
+   */
   const HV_PUMPS = [
     { id: 'none', name: 'None (roughing pump only)', capture: false },
-    { id: 'tmp', name: 'Turbomolecular pump', pu: 1e-8, speed: [50, 6000], range: [1, 1e-8], cross: 5, backing: 10, def: 300, capture: false , curve: [[0.1, 1], [1, 0.7], [10, 0.15], [100, 0.02]] },
-    { id: 'hmp', name: 'Hybrid molecular pump', pu: 1e-8, speed: [30, 4500], range: [1, 1e-8], cross: 50, backing: 100, def: 300, capture: false , curve: [[1, 1], [10, 0.5], [100, 0.1]] },
-    { id: 'mdp', name: 'Molecular drag pump', pu: 2e-5, speed: [8, 30], range: [10, 1e-4], cross: 10, backing: 100, def: 20, capture: false , curve: [[10, 1], [100, 0.4]] },
-    { id: 'diff', name: 'Diffusion pump + LN₂ trap', pu: 1e-8, speed: [50, 50000], range: [0.1, 1e-8], cross: 10, backing: 20, def: 1600, capture: false , curve: [[0.01, 1], [0.1, 0.8], [1, 0.2], [10, 0.04]] },
-    { id: 'cryo', name: 'Cryopump', pu: 1e-8, speed: [800, 60000], range: [0.1, 1e-8], cross: 10, def: 1500, capture: true , curve: [[0.1, 1], [1, 0.5], [10, 0.1]] },
-    { id: 'ion', name: 'Sputter-ion pump', pu: 1e-9, speed: [0.5, 500], range: [1e-4, 1e-10], cross: 1e-3, def: 300, capture: true , curve: [[1e-9, 0.55], [1e-7, 0.7], [1e-6, 0.85], [1e-4, 1], [1e-2, 0.6]] },
-    { id: 'neg', name: 'Non-evaporable getter (NEG)', pu: 1e-9, speed: [10, 2000], range: [1e-3, 1e-8], cross: 1e-3, def: 400, capture: true },
-    { id: 'tsp', name: 'Titanium sublimation pump', pu: 1e-10, speed: [100, 5000], range: [1e-1, 1e-10], cross: 1e-3, def: 1000, capture: true },
+    { id: 'tmp', name: 'Turbomolecular pump', pu: 1e-8, speed: [50, 6000], range: [1, 1e-8], cross: 5, backing: 10, def: 300, capture: false, gas: { H2O: 1, H2: 0.85, air: 1, other: 1 }, curve: [[0.1, 1], [1, 0.7], [10, 0.15], [100, 0.02]] },
+    { id: 'hmp', name: 'Hybrid molecular pump', pu: 1e-8, speed: [30, 4500], range: [1, 1e-8], cross: 50, backing: 100, def: 300, capture: false, gas: { H2O: 1, H2: 0.6, air: 1, other: 1 }, curve: [[1, 1], [10, 0.5], [100, 0.1]] },
+    { id: 'mdp', name: 'Molecular drag pump', pu: 2e-5, speed: [8, 30], range: [10, 1e-4], cross: 10, backing: 100, def: 20, capture: false, gas: { H2O: 1, H2: 0.6, air: 1, other: 1 }, curve: [[10, 1], [100, 0.4]] },
+    { id: 'diff', name: 'Diffusion pump + LN₂ trap', pu: 1e-8, speed: [50, 50000], range: [0.1, 1e-8], cross: 10, backing: 20, def: 1600, capture: false, gas: { H2O: 1, H2: 1.25, air: 1, other: 1 }, curve: [[0.01, 1], [0.1, 0.8], [1, 0.2], [10, 0.04]] },
+    { id: 'cryo', name: 'Cryopump', pu: 1e-8, speed: [800, 60000], range: [0.1, 1e-8], cross: 10, def: 1500, capture: true, gas: { H2O: 2.7, H2: 1.65, air: 1, other: 1 }, curve: [[0.1, 1], [1, 0.5], [10, 0.1]] },
+    { id: 'ion', name: 'Sputter-ion pump', pu: 1e-9, speed: [0.5, 500], range: [1e-4, 1e-10], cross: 1e-3, def: 300, capture: true, gas: { H2O: 1.2, H2: 1.9, air: 1, other: 1.1 }, curve: [[1e-9, 0.55], [1e-7, 0.7], [1e-6, 0.85], [1e-4, 1], [1e-2, 0.6]] },
+    { id: 'neg', name: 'Non-evaporable getter (NEG)', pu: 1e-9, speed: [10, 2000], range: [1e-3, 1e-8], cross: 1e-3, def: 160, capture: true, gas: { H2O: 1.5, H2: 2.5, air: 1, other: 1.75 } },
+    { id: 'tsp', name: 'Titanium sublimation pump', pu: 1e-10, speed: [100, 5000], range: [1e-1, 1e-10], cross: 1e-3, def: 1000, capture: true, gas: { H2O: 2.1, H2: 0.75, air: 1, other: 1.8 } },
     { id: 'custom', name: 'Custom high-vacuum pump', pu: 1e-7, speed: [1, 1e5], range: [1, 1e-8], cross: 5, backing: 10, def: 300, capture: false },
   ];
 

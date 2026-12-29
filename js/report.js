@@ -296,9 +296,10 @@
       w.heading(t('Gas composition at the pumping time'));
       if (figs.comp) { const hK = w.image(figs.comp, contentW, 75); w.y += hK + 3; }
       const keys = ['H2O', 'H2', 'air', 'other'].concat(c.frac.pump >= 0.005 ? ['pump'] : []);
-      w.table([t('Gas'), t('Partial pressure'), t('Share')], keys.map((k) => ({
-        cells: [t(k === 'pump' ? 'Pump ultimate pressure' : Charts.GAS_NAMES[k]), k === 'pump' ? F.fP(c.frac.pump * c.p) : F.fP(c.parts[k]), I18N.pct(U.fmtNumber(100 * c.frac[k], 0))],
-      })).concat([{ cells: [t('Total'), F.fP(c.p), ''], bold: true }]), [100, 50, 30]);
+      const gt = res.gasTable;
+      w.table([t('Gas'), t('Effective speed'), t('Partial pressure'), t('Share')], keys.map((k) => ({
+        cells: [t(k === 'pump' ? 'Pump ultimate pressure' : Charts.GAS_NAMES[k]), gt && gt.at[k] ? F.fS(gt.at[k].Seff) : '', k === 'pump' ? F.fP(c.frac.pump * c.p) : F.fP(c.parts[k]), I18N.pct(U.fmtNumber(100 * c.frac[k], 0))],
+      })).concat([{ cells: [t('Total'), '', F.fP(c.p), ''], bold: true }]), [70, 40, 40, 30]);
     }
 
     w.heading(t('Results'));

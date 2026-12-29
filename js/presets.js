@@ -33,6 +33,8 @@
     hvLine: [flange('ISO100', 'nipple', 0.15)],
     // pump speed curves: 'typ' (typical for the pump type), 'flat' (constant) or 'sheet' (points [[p, S]])
     roughCurve: 'typ', roughPts: [], hvCurve: 'typ', hvPts: [],
+    // pumping speed per gas: 'typ' (typical for the pump type), 'same' (one speed) or 'own' (percent of the nitrogen speed)
+    hvGas: 'typ', hvKH2O: 100, hvKH2: 100, hvKother: 100,
     // structure
     sfB: 4, sfY: 1.5,
   };
@@ -48,7 +50,7 @@
     {
       id: 'book317', group: 'book', name: 'Book §3.17: leak valve, 50 mm pump line',
       state: {
-        roughCurve: 'flat', hvCurve: 'flat',
+        roughCurve: 'flat', hvCurve: 'flat', hvGas: 'same',
         shape: 'cyl', D: 0.4, L: 0.4, tw: 0.004, te: 0.02, T: 27,
         comps: [], seals: [], surface: 'none', leak: 1e-4, process: 0,
         target: 1e-2, tEval: 2 * H,
@@ -60,7 +62,7 @@
     {
       id: 'ex48', group: 'book', name: 'Exercise 4-8: vessel with two silicone-sealed doors',
       state: {
-        roughCurve: 'flat', hvCurve: 'flat',
+        roughCurve: 'flat', hvCurve: 'flat', hvGas: 'same',
         shape: 'cyl', D: 1, L: 2, T: 25, tw: 0.008, te: 0.03, stiff: 0,
         surface: 'none', comps: [],
         seals: [{ mat: 'silicone', D: 1, d: 0.008, n: 2, dbl: false, pint: 100 }],

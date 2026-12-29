@@ -60,7 +60,7 @@ check('Ex. 4-5b molecular conductance of a 30 cm flange [m³/s]', P.elementC({ t
 
 // Exercise 4-6: required speed and backing pump
 const e46 = Pr.make({ shape: 'box', L: 0.4082, W: 0.4082, H: 0.4082, comps: [], seals: [], surface: 'none', leak: 1e-9, process: 0,
-  target: 1e-8, hvType: 'tmp', hvS: 0.2, hvPu: 1e-12, hvLine: [], baked: true, bakeH: 0 });
+  hvGas: 'same', target: 1e-8, hvType: 'tmp', hvS: 0.2, hvPu: 1e-12, hvLine: [], baked: true, bakeH: 0 });
 e46.comps = [{ mat: 'custom', area: 1, q1h: 1e-9, alpha: 0, baked: 1e-9 }];
 const r46 = P.analyze(e46, { noPumpDown: true });
 check('Ex. 4-6a required pumping speed [m³/s]', r46.SeffReq, 0.2, 0.02);
@@ -202,6 +202,25 @@ for (const p of Pr.PRESETS) {
   truthy('gas composition: the chamber starts with air only', pd.sp.air[0] === pd.p[0] && pd.sp.H2O[0] === 0);
 }
 
+// Pumping speed per gas (not from the book)
+{
+  const g = P.gasProps('air', 293.15), one = { H2O: 1, H2: 1, air: 1, other: 1 };
+  const mol = P.gasSpeeds(one, g, 0.3, 0.45, 1e-6, 0.1), vis = P.gasSpeeds({ H2O: 2.7, H2: 1.65, air: 1, other: 1 }, g, 0.3, 0.45, 1e4, 0.1);
+  check('speed per gas: molecular conductance for hydrogen √(28.96/2.016) × air', mol.H2.C / mol.air.C, 3.79, 0.001);
+  check('speed per gas: air keeps the speed of the main gas', mol.air.Seff, 0.3 * 0.45 / 0.75, 1e-9);
+  truthy('speed per gas: in viscous flow all gases move together', Math.abs(vis.H2.Seff - vis.air.Seff) < 1e-12 && Math.abs(vis.H2O.Seff - vis.air.Seff) < 1e-12);
+  for (const id of ['lab', 'uhv', 'sputter']) {
+    const s = Object.assign(Pr.preset(id).state, { hvCurve: 'flat' }), r = P.analyze(s), i = r.pd.t.length - 1;
+    const sum = P.SPECIES.reduce((a, k) => a + r.pd.sp[k][i], 0) + r.pumpMain.pu;
+    check(`speed per gas: ${id}, the gases add up to the total pressure`, sum, r.pd.p[i], 1e-9);
+    check(`speed per gas: ${id}, simulation settles at Σ Q/S + p_u`, r.pEval, r.pBaseEval, 0.03);
+    const back = P.analyze(Object.assign({}, s, { hvS: r.SpReq * s.hvS / r.pumpMain.S }), { noPumpDown: true });
+    check(`speed per gas: ${id}, the required pump speed gives the target`, back.pBaseEval, s.target, 0.001);
+  }
+  const base = Object.assign({}, Pr.preset('lab').state, { hvGas: 'own', hvKH2O: 100, hvKH2: 85, hvKother: 100 });
+  check('speed per gas: own values equal to the typical ones give the same result', P.analyze(base).pEval, P.analyze(Pr.preset('lab').state).pEval, 1e-9);
+}
+
 // Venting through an ideal orifice (not from the book)
 {
   const s = Object.assign(Pr.clone(Pr.DEFAULTS), { ventD: 0.01, ventGas: 'air', T: 20, target: 0 });
@@ -219,6 +238,14 @@ for (const p of Pr.PRESETS) {
   }
   check('venting: time to atmosphere matches a direct integration', v.tVent, tt, 0.01);
   truthy('venting: no vent valve gives no venting time', P.venting(Object.assign({}, s, { ventD: 0 }), geo) === null);
+}
+
+// Page: every id is used once
+{
+  const html = require('fs').readFileSync(path.join(__dirname, '../index.html'), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  const twice = ids.filter((x, i) => ids.indexOf(x) !== i);
+  truthy(`page: ${ids.length} ids, none used twice ${twice.join(' ')}`, twice.length === 0);
 }
 
 // Offline: sw.js is up to date with the site files

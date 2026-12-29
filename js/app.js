@@ -104,6 +104,7 @@
     if (hv.id !== 'none' && !hv.capture) tags.add('backed');
     if (state.roughCurve === 'sheet') tags.add('roughSheet');
     if (hv.id !== 'none' && state.hvCurve === 'sheet') tags.add('hvSheet');
+    if (hv.id !== 'none' && state.hvGas === 'own') tags.add('hvOwn');
     for (const el of $$('[data-show]')) el.hidden = !el.dataset.show.split(' ').some((x) => tags.has(x));
   }
 
@@ -134,6 +135,11 @@
         if (el.dataset.key === 'hvType') { applyPumpDefaults('hv'); writeInputs(); }
         if ((el.dataset.key === 'roughCurve' || el.dataset.key === 'hvCurve') && v === 'sheet') { seedPts(el.dataset.key.replace('Curve', '')); writePts(); }
         if (el.dataset.key === 'roughCurve' || el.dataset.key === 'hvCurve') visibility();
+        if (el.dataset.key === 'hvGas') {
+          // own values start from the typical ones of the pump type
+          if (v === 'own') { const k = Data.hv(state.hvType).gas || {}; for (const i of ['H2O', 'H2', 'other']) state['hvK' + i] = Math.round(100 * (k[i] || 1)); }
+          writeInputs();
+        }
         if (el.type === 'checkbox') visibility();
         schedule();
       } else if (el.dataset.row) rowInput(el);
@@ -269,6 +275,7 @@
     if (s.shape === 'sphere' && !pos(s.D)) return false;
     if (!(pos(s.target) && pos(s.p0) && pos(s.tEval) && pos(s.roughS) && pos(s.tw))) return false;
     if (s.hvType !== 'none' && !(pos(s.hvS) && pos(s.hvCross))) return false;
+    if (s.hvType !== 'none' && s.hvGas === 'own' && !(pos(s.hvKH2O) && pos(s.hvKH2) && pos(s.hvKother))) return false;
     for (const l of [s.roughLine, s.hvLine]) for (const e of l) {
       if (e.type === 'tube' && !(pos(e.d) && e.L >= 0)) return false;
       if (e.type === 'orifice' && !pos(e.d)) return false;
@@ -283,7 +290,7 @@
   const chartW = (sel, max) => { const w = $(sel).clientWidth; return w && w < max ? Math.max(340, w) : max; };
 
   /** Mark the fields that stop the calculation. A closed group on a phone opens, so that the field can be seen. */
-  const MUST = ['D', 'L', 'W', 'H', 'tw', 'target', 'p0', 'tEval', 'roughS', 'hvS', 'hvCross'], ROW_MUST = ['d', 'a', 'b', 'du', 'C'];
+  const MUST = ['D', 'L', 'W', 'H', 'tw', 'target', 'p0', 'tEval', 'roughS', 'hvS', 'hvCross', 'hvKH2O', 'hvKH2', 'hvKother'], ROW_MUST = ['d', 'a', 'b', 'du', 'C'];
   function markFields(ok) {
     let first = null;
     for (const el of $$('#form input[type="number"]')) {
@@ -446,6 +453,17 @@
     const pct = (v) => I18N.pct(fNum(100 * v, 0));
     const list = keys.filter((k) => c.frac[k] >= 0.005).sort((a, b) => c.frac[b] - c.frac[a]).map((k) => `${name(k)} ${pct(c.frac[k])}`).join(' · ');
     $('#comp-text').textContent = t('After {t} of pumping ({p}): {list}', { t: fTime(state.tEval), p: fP(c.p), list });
+    const gt = res.gasTable;
+    $('#gas-speeds').hidden = !gt;
+    if (!gt) return;
+    const head = `<thead><tr><th>${esc(t('Gas'))}</th><th>${esc(t('Partial pressure'))}</th><th>${esc(t('Effective speed'))}</th><th>${esc(t('Pump speed'))}</th><th>${esc(t('Line conductance'))}</th><th>${esc(t('Gas load'))}</th></tr></thead>`;
+    const rows = GAS_KEYS.map((k) => {
+      const x = gt.at[k];
+      return `<tr><td><span class="dot g-${k}"></span>${esc(name(k))}</td><td class="strong">${esc(fP(c.parts[k]))}</td><td>${esc(fS(x.Seff))}</td><td>${esc(fS(x.S))}</td><td>${isFinite(x.C) ? esc(fS(x.C)) : '—'}</td><td>${esc(fQ(gt.Q[k]))}</td></tr>`;
+    });
+    $('#gas-speeds').innerHTML = `<table class="data">${head}<tbody>${rows.join('')}</tbody></table><p class="card-note">${esc(t(gt.k
+      ? 'Speeds at the target pressure. Pumps differ per gas, and light gases flow through the line faster: hydrogen 3.8 times as fast as air.'
+      : 'One pumping speed for all gases. Choose “Typical for this pump type” under Speed per gas to calculate each gas separately.'))}</p>`;
   }
 
   function renderVent() {
@@ -525,7 +543,7 @@
     const small = (q, v, d) => { const min = Math.pow(10, -d); return v > 0 && U.toDisplay(q, v) < min ? `< ${fNum(min, d)} ${U.label(q)}` : U.format(q, v, { digits: d }); };
     const down = [
       metric('Pressure after the pumping time', fP(r.pEval), null, r.ok ? null : 'error'),
-      metric('Base pressure Q/Seff + pu', fP(r.pBaseEval), t('steady state at the gas load of the pumping time')),
+      metric(r.gasTable && r.gasTable.k ? 'Base pressure, sum of all gases' : 'Base pressure Q/Seff + pu', fP(r.pBaseEval), t('steady state at the gas load of the pumping time')),
       metric('Time to target pressure', fTime(r.pd.tTarget), null, r.pd.tTarget === null ? 'error' : r.pd.tTarget > s.tEval ? 'warn' : null),
     ];
     if (r.pumps.hv) down.push(metric('Time to crossover', fTime(r.pd.tCross), fP(s.hvCross), r.pd.tCross === null ? 'error' : null));
@@ -533,7 +551,7 @@
     if (r.pProc !== null) down.push(metric('Working pressure with process gas', fP(r.pProc)));
     const speed = [
       metric('Effective pumping speed', fS(r.SeffMain), t('{pct} of the pump speed', { pct: I18N.pct(fNum(100 * r.SeffMain / r.pumpMain.S, 0)) })),
-      metric('Required effective speed', isFinite(r.SeffReq) ? fS(r.SeffReq) : '∞', t('Q / (p_target − p_u)')),
+      metric('Required effective speed', isFinite(r.SeffReq) ? fS(r.SeffReq) : '∞', t(r.gasTable && r.gasTable.k ? 'for this gas mix' : 'Q / (p_target − p_u)')),
       metric('Required pump speed', isFinite(r.SpReq) ? fS(r.SpReq) : t('not possible'), t('behind this line'), isFinite(r.SpReq) && r.SpReq <= r.pumpMain.S ? null : 'warn'),
       metric('Line conductance (molecular)', U.format('speed', r.mainLine.C, { digits: 0 })),
     ];

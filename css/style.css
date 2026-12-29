@@ -658,3 +658,7 @@ svg.schem.compact .small { font-size: 12.5px; } svg.schem.compact .lbl { font-si
 }
 @media print { .work, .result-bar { display: none !important; } fieldset.closed > * { display: revert; } }
 .fs-title .step { flex: none; }
+
+/* ---------- v1.7: speed per gas ---------- */
+#gas-speeds { margin-top: 10px; }
+.dot.g-H2O { background: var(--s1); } .dot.g-H2 { background: var(--s3); } .dot.g-air { background: var(--s2); } .dot.g-other { background: var(--s4); }

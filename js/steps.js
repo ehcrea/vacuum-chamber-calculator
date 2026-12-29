@@ -73,16 +73,21 @@
     }
     rows4.push({ label: t('Line in series'), formula: '1/C = Σ 1/Cᵢ', value: fS(lc.C), eq: '3.73' });
     rows4.push({ label: t('Effective pumping speed'), formula: 'S_eff = S·C/(S + C)', value: `S = ${fS(r.pumpMain.S)} → S_eff = ${fS(r.SeffMain)}`, eq: '3.126, 3.127' });
+    const kg = r.gasTable && r.gasTable.k;
+    if (kg) for (const i of ['H2O', 'H2', 'air', 'other']) {
+      const x = r.gasTable.at[i];
+      rows4.push({ label: t(root.Charts.GAS_NAMES[i]), formula: `Sᵢ = ${fNum(kg[i], 2)}·S, Cᵢ = C·√(M/Mᵢ), S_eff,i = Sᵢ·Cᵢ/(Sᵢ + Cᵢ)`, value: fS(x.Seff), eq: '3.120, 3.126' });
+    }
     out.push({ title: t('Conductance of the {line} (molecular flow at the target)', { line: t(r.pumps.hv ? 'High-vacuum line' : 'Roughing line').toLocaleLowerCase(I18N.locale) }), rows: rows4 });
 
     // 5 pressure and required speed
     out.push({
       title: t('Pressure and required pumping speed'),
       rows: [
-        { label: t('Base pressure'), formula: 'p = Q/S_eff + p_u', value: fP(r.pBaseEval), eq: '3.124, 3.125' },
-        { label: t('Required effective speed'), formula: 'S_eff,req = Q/(p_target − p_u)', value: isFinite(r.SeffReq) ? fS(r.SeffReq) : '∞', eq: '§4.11.3' },
-        { label: t('Required pump speed'), formula: 'S_p = 1/(1/S_eff,req − 1/C)', value: isFinite(r.SpReq) ? fS(r.SpReq) : t('not possible'), eq: '3.126' },
-      ].concat(r.pProc !== null ? [{ label: t('Working pressure with process gas'), formula: 'p = (Q + Q_proc)/S_eff + p_u', value: fP(r.pProc), eq: '3.125' }] : [])
+        { label: t('Base pressure'), formula: kg ? 'p = Σ Qᵢ/S_eff,i + p_u' : 'p = Q/S_eff + p_u', value: fP(r.pBaseEval), eq: '3.124, 3.125' },
+        { label: t('Required effective speed'), formula: kg ? 'S_eff,req = S_p·C/(S_p + C)' : 'S_eff,req = Q/(p_target − p_u)', value: isFinite(r.SeffReq) ? fS(r.SeffReq) : '∞', eq: '§4.11.3' },
+        { label: t('Required pump speed'), formula: kg ? 'Σ Qᵢ/S_eff,i(S_p) = p_target − p_u' : 'S_p = 1/(1/S_eff,req − 1/C)', value: isFinite(r.SpReq) ? fS(r.SpReq) : t('not possible'), eq: '3.126' },
+      ].concat(r.pProc !== null ? [{ label: t('Working pressure with process gas'), formula: kg ? 'p = Q_proc/S_eff + Σ Qᵢ/S_eff,i + p_u' : 'p = (Q + Q_proc)/S_eff + p_u', value: fP(r.pProc), eq: '3.125' }] : [])
         .concat(r.backing ? [{ label: t('Min. backing pump speed'), formula: 'S_b = Q_max/p_b,max', value: U.format('roughS', r.backing.Sreq, { digits: 2 }), eq: t('exercise 4-6') }] : []),
     });
 
@@ -90,7 +95,7 @@
     out.push({
       title: t('Pump-down'),
       rows: [
-        { label: t('Pressure balance'), formula: 'V·dp/dt = Q(t) − S_eff(p)·(p − p_u)', value: t('integrated numerically'), eq: '7.1' },
+        { label: t('Pressure balance'), formula: kg ? 'V·dpᵢ/dt = Qᵢ(t) − S_eff,i(p)·pᵢ, p = Σ pᵢ + p_u' : 'V·dp/dt = Q(t) − S_eff(p)·(p − p_u)', value: t('integrated numerically'), eq: '7.1' },
         { label: t('Pump speed near the ultimate pressure'), formula: 'S = S₀·(1 − p_u/p)', value: '', eq: '7.8' },
         { label: t('Without gas load'), formula: 'p = (p₀ − p_u)·e^(−S·t/V) + p_u', value: `τ = V/S_eff = ${fT(r.tau)}`, eq: '7.4, 7.7' },
         { label: t('Choked flow limit'), formula: 'Q_max = Ψ(κ)·√(RT/M)·A_min·p', value: r.pd.choked ? t('active during roughing') : t('not reached'), eq: '3.77' },

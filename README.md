@@ -22,6 +22,7 @@ A free, browser-based tool for designing a vacuum chamber and its pumping system
   - Pressure-vs-time chart, time to reach the target and base pressure.
   - Gas composition: partial pressures of water vapour, hydrogen, air and other gases during the pump-down, to show which gas limits the pressure.
   - CSV export of the pump-down curve with the partial pressures.
+- **Pumping speed per gas**: water vapour, hydrogen, air and other gases each have their own pump speed and line conductance. Typical ratios per pump type, one speed for all gases, or your own percentages from the data sheet.
 - **Watch the pump-down**: an animated picture of the chamber, valves, pumps and gauge that plays the calculated pump-down, with the pressure, mean free path and flow regime at each moment and a sentence on what sets the pressure. Point at the charts to read values, click to move the animation.
 - **How vacuum works**: six one-minute lessons with interactive pictures and a question each (pressure scale, flow regimes, conductance, outgassing, permeation, leak or outgassing).
 - **Venting time** to atmosphere through the vent valve (choked, then subsonic flow), with dry nitrogen, air or other vent gases.
