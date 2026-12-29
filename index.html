@@ -44,8 +44,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="css/style.css?v=12">
-  <link rel="stylesheet" href="css/suite.css?v=12">
+  <link rel="stylesheet" href="css/style.css?v=16">
+  <link rel="stylesheet" href="css/suite.css?v=16">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -57,7 +57,7 @@
       <img class="logo" src="icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vacuum Chamber Calculator</h1>
-        <p class="subtitle">Gas load · conductance · pump-down · wall check · v1.5</p>
+        <p class="subtitle">Gas load · conductance · pump-down · wall check · v1.6</p>
       </div>
     </div>
     <div class="toolbar">
@@ -105,6 +105,11 @@
   <main class="layout">
     <!-- ================= INPUTS ================= -->
     <form class="inputs" id="form" autocomplete="off" novalidate>
+      <div class="work">
+        <span>Saved in this browser</span>
+        <button type="button" class="btn btn-small" id="undo" disabled>Undo</button>
+        <button type="button" class="btn btn-small" id="reset">Start over</button>
+      </div>
       <fieldset aria-labelledby="group-1">
         <div class="fs-title" id="group-1"><span class="step">1</span>Chamber</div>
         <div class="layout-picker" role="radiogroup" aria-label="Chamber shape" id="shape-picker">
@@ -326,7 +331,7 @@
 
       <div class="card" id="sec-results">
         <h2>Results</h2>
-        <div class="metrics" id="metrics"></div>
+        <div id="metrics"></div>
       </div>
 
       <div class="card">
@@ -377,6 +382,7 @@
 <li><b>Pump-down.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), integrated with exponential steps (7.4, 7.7); pump speed falls as S₀·(1 − p_u/p) (7.8), the throughput is limited by choked flow through the narrowest section of the line, an optional Roots pump takes over below its switch-on pressure, and the high-vacuum pump at the crossover pressure. The 1/t outgassing law is extrapolated beyond its tens of hours of validity with a warning.</li>
 <li><b>Pumps.</b> Ultimate pressures, working ranges and typical speeds from the tables of chapter 4; the working range ends 5 to 10 times above the ultimate pressure. Backing pump: S_b ≥ Q_max/p_b,max (exercises 4-3, 4-6).</li>
 <li><b>Speed curves and flanges (not in the book).</b> By default each pump follows a typical speed curve for its type, generic shapes from manufacturers' data sheets: turbo pumps lose speed above about 10⁻¹ Pa, diffusion pumps overload above about 10⁻¹ Pa, ion pumps are fastest near 10⁻⁴ Pa. You can choose a constant speed or enter the curve from your pump's data sheet. Flanged parts (KF, ISO-K/F, CF) are calculated as tubes of the typical bore of the flange: elbow and tee legs d + 25 mm, gate valves 0.3·d + 45 mm face to face, angle valves as an elbow with a sharp bend. Check the bore and lengths of the actual parts.</li>
+<li><b>Vacuum ranges.</b> The limits follow ISO 3529-1:2019: rough above 100 Pa, fine to 0.1 Pa, high to 10⁻⁶ Pa, ultra-high to 10⁻⁹ Pa and extreme-high below that. The book uses older limits (figure 5.1).</li>
 <li><b>Gas composition and venting (not from the book).</b> Each gas source has a typical make-up: unbaked metals, glass and ceramics 85 % water vapour, 5 % hydrogen, 10 % CO, CO₂ and hydrocarbons; baked metals 85 % hydrogen; polymers 70 % water vapour; leaks and permeation air. The partial pressures follow V·dp_i/dt = Q_i − S·p_i with the speed of the pump-down simulation, the same for all gases. Venting: isentropic flow through an ideal orifice from 1 atm (discharge coefficient 1), choked below the critical pressure ratio (0.53 for air), with the chamber gas at the wall temperature.</li>
 <li><b>Wall strength (not in the book).</b> Cylinders: Windenburg–Trilling elastic buckling with the long-cylinder limit 2E/(1−ν²)·(t/D)³; spheres: 0.25·E·(t/Rₒ)², a lower bound that, with the default safety factor 4, equals the elastic allowable pressure of ASME VIII-1 UG-28(d); flat plates under 1 atm: Roark's formulas for clamped or simply supported rectangular and circular plates. Ports, flanges, welds and stiffeners need a separate check to the applicable pressure-vessel code.</li>
 <li><b>Not included.</b> Different pumping speeds per gas, compression ratio of turbo pumps, desorption peaks during bakeout, diffusion-limited outgassing, virtual leaks, conductance of complex geometries (use a fixed conductance element), thermal transpiration.</li>
@@ -394,7 +400,7 @@
       <article class="lesson" role="tabpanel" id="lesson-scale" data-lesson="scale" aria-labelledby="tab-scale">
         <div class="lesson-pic">
           <div class="drawing viz"></div>
-          <label>Pressure<input type="range" data-val="scale" min="-5" max="10" step="0.1" value="-5"></label>
+          <label>Pressure<input type="range" data-val="scale" min="-5" max="12" step="0.1" value="-5"></label>
           <p class="lesson-read"></p>
         </div>
         <div class="lesson-text">
@@ -479,7 +485,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Close" aria-label="Close">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuum Chamber Calculator</h2><p>Version 1.5 · by E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuum Chamber Calculator</h2><p>Version 1.6 · by E. Tozlu</p></div></div>
 <p>A free, browser-based tool for designing a vacuum chamber and its pumping system. It adds up the gas load from outgassing, permeation through seals and leaks, calculates the conductance of the pumping lines and the effective pumping speed, simulates the pump-down from atmosphere and checks the walls against collapse. All calculations run in your browser.</p>
 <p>The formulas, material data and worked examples come from the textbook <i>Vacuum Science and Technology</i> by Bart Suurmeijer, Theo Mulder and Jan Verhoeven; equation numbers in the step-by-step calculation refer to it. The wall check uses Roark's plate formulas and the Windenburg–Trilling buckling formula. Not affiliated with or endorsed by the authors or publisher.</p>
 <p>Made by E. Tozlu. More engineering tools and projects at <a href="https://tools.ehcrea.com" target="_blank" rel="noopener">tools.ehcrea.com</a> and <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -586,23 +592,28 @@
     </div>
     <div class="ror-out" id="ror-out" aria-live="polite"></div>
   </dialog>
+  <button type="button" class="result-bar" data-go="hero">
+    <span><b id="bar-value" data-i18n-skip>—</b><small id="bar-sub" data-i18n-skip></small></span>
+    <span id="bar-chip" data-i18n-skip></span>
+    <span class="bar-go">See results</span>
+  </button>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="js/units.js?v=12"></script>
-  <script src="js/i18n.js?v=12"></script>
-  <script src="js/data.js?v=12"></script>
-  <script src="js/physics.js?v=12"></script>
-  <script src="js/presets.js?v=12"></script>
-  <script src="js/steps.js?v=12"></script>
-  <script src="js/drawing.js?v=12"></script>
-  <script src="js/ror.js?v=12"></script>
-  <script src="js/charts.js?v=12"></script>
-  <script src="js/cursor.js?v=12"></script>
-  <script src="js/player.js?v=12"></script>
-  <script src="js/learn.js?v=12"></script>
-  <script src="js/report.js?v=12"></script>
-  <script src="js/app.js?v=12"></script>
-<script src="js/suite.js?v=12" data-tool="vac"></script>
+  <script src="js/units.js?v=16"></script>
+  <script src="js/i18n.js?v=16"></script>
+  <script src="js/data.js?v=16"></script>
+  <script src="js/physics.js?v=16"></script>
+  <script src="js/presets.js?v=16"></script>
+  <script src="js/steps.js?v=16"></script>
+  <script src="js/drawing.js?v=16"></script>
+  <script src="js/ror.js?v=16"></script>
+  <script src="js/charts.js?v=16"></script>
+  <script src="js/cursor.js?v=16"></script>
+  <script src="js/player.js?v=16"></script>
+  <script src="js/learn.js?v=16"></script>
+  <script src="js/report.js?v=16"></script>
+  <script src="js/app.js?v=16"></script>
+<script src="js/suite.js?v=16" data-tool="vac"></script>
 </body>
 </html>

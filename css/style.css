@@ -613,3 +613,48 @@ svg.schem.compact .small { font-size: 12.5px; } svg.schem.compact .lbl { font-si
 
 /* the calculation table scrolls inside its card on a phone */
 #steps { overflow-x: auto; }
+
+/* ---------- v1.6 ---------- */
+.work { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-3); }
+.work span { flex: 1; }
+.btn:disabled { opacity: .5; cursor: default; }
+.issues .card-note { margin: 8px 0 0; }
+#metrics h3 { margin: 16px 0 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+#metrics h3:first-child { margin-top: 10px; }
+.fs-title small { display: none; }
+.results.stale > .card:not(.hero), .results.stale .hero-side, .results.stale .scale { opacity: .3; pointer-events: none; }
+.results > .card { transition: opacity .2s; }
+.result-bar { display: none; }
+
+/* wide screens: the inputs stay next to the results and scroll on their own */
+@media (min-width: 1001px) {
+  .inputs {
+    position: sticky; top: calc(var(--top, 0px) + 12px); align-self: start; max-height: calc(100vh - var(--top, 0px) - 24px);
+    overflow-y: auto; scrollbar-width: thin; padding: 1px 6px 1px 1px;
+  }
+  .inputs > * { flex: none; }
+}
+
+/* narrow screens: groups fold, the result stays in view while typing */
+@media (max-width: 1000px) {
+  .fs-title[role="button"] { cursor: pointer; float: none; margin: -14px; padding: 14px; width: auto; min-height: 20px; }
+  .fs-title[role="button"]::after { content: ""; flex: none; width: 8px; height: 8px; border: solid var(--text-3); border-width: 0 2px 2px 0; transform: rotate(-135deg); margin: 4px 4px 0 auto; }
+  .closed > .fs-title[role="button"]::after { transform: rotate(45deg); margin-top: -4px; }
+  .fs-title:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: var(--radius); }
+  fieldset.closed > :not(.fs-title) { display: none; }
+  fieldset.closed .fs-title small { display: block; min-width: 0; margin-left: auto; font-size: 12px; font-weight: 400; color: var(--text-3); text-align: right; }
+  fieldset.closed .fs-title[role="button"]::after { margin-left: 0; }
+  .editing .result-bar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; align-items: center; gap: 12px; width: 100%;
+    padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); border: 0; border-top: 1px solid var(--border);
+    background: var(--surface); color: var(--text); font: inherit; text-align: left; box-shadow: 0 -4px 16px rgba(0, 0, 0, .12); cursor: pointer;
+  }
+  .result-bar > span:first-child { flex: 1; min-width: 0; }
+  .result-bar b { display: block; font-size: 18px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .result-bar small { display: block; font-size: 12px; color: var(--text-3); }
+  .result-bar .status-chip { position: static; }
+  .bar-go { color: var(--accent); font-weight: 600; font-size: 13px; }
+  .editing .toast { bottom: 76px; width: max-content; max-width: calc(100vw - 32px); box-sizing: border-box; }
+}
+@media print { .work, .result-bar { display: none !important; } fieldset.closed > * { display: revert; } }
+.fs-title .step { flex: none; }

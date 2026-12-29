@@ -61,6 +61,7 @@
       if (el.type === 'checkbox') el.checked = !!v;
       else if (el.dataset.q) el.value = fmtInput(el.dataset.q, v);
       else el.value = v;
+      el.classList.remove('bad');
     }
     for (const el of $$('[data-unit]')) el.textContent = U.label(el.dataset.unit) ? `[${U.label(el.dataset.unit)}]` : '';
     $('#te-label').firstChild.nodeValue = t(state.shape === 'box' ? 'Lid thickness' : 'End-plate thickness');
@@ -126,7 +127,7 @@
       const el = e.target;
       if (el.dataset.key) {
         const v = readInput(el);
-        if (v === null) { el.classList.add('bad'); return; }
+        if (v === null) { el.classList.add('bad'); schedule(); return; }
         el.classList.remove('bad');
         state[el.dataset.key] = v;
         if (el.dataset.key === 'roughType') { applyPumpDefaults('rough'); writeInputs(); }
@@ -242,7 +243,7 @@
     else if (q === 'float') v = parseFloat(el.value);
     else {
       v = parseFloat(el.value);
-      if (!isFinite(v)) { el.classList.add('bad'); return; }
+      if (!isFinite(v)) { el.classList.add('bad'); schedule(); return; }
       el.classList.remove('bad');
       v = U.fromDisplay(q, v);
     }
@@ -281,13 +282,34 @@
   // Chart width in SVG units: narrow on phones, so that the axis texts stay readable.
   const chartW = (sel, max) => { const w = $(sel).clientWidth; return w && w < max ? Math.max(340, w) : max; };
 
+  /** Mark the fields that stop the calculation. A closed group on a phone opens, so that the field can be seen. */
+  const MUST = ['D', 'L', 'W', 'H', 'tw', 'target', 'p0', 'tEval', 'roughS', 'hvS', 'hvCross'], ROW_MUST = ['d', 'a', 'b', 'du', 'C'];
+  function markFields(ok) {
+    let first = null;
+    for (const el of $$('#form input[type="number"]')) {
+      const key = el.dataset.key, row = (el.dataset.row || '').split(':'), v = parseFloat(el.value);
+      const must = key ? MUST.includes(key) : /Line$/.test(row[0]) && ROW_MUST.includes(row[2]);
+      const bad = !el.closest('[hidden]') && (!isFinite(v) || (!ok && must && v <= 0));
+      el.classList.toggle('bad', bad);
+      if (bad) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+      if (bad && !first) first = el;
+    }
+    if (first) openGroup(first.closest('fieldset'), true);
+    return !first;
+  }
+
   function render(opts = {}) {
-    if (!valid()) {
+    const ok = valid(), filled = markFields(ok);
+    $('.results').classList.toggle('stale', !(ok && filled));
+    for (const id of ['#pdf', '#csv', '#share', '#print']) $(id).disabled = !(ok && filled);
+    if (!(ok && filled)) {
       res = null;
       Player.update(state, null);
       $('#hero').classList.add('invalid');
       $('#hero-value').textContent = '—';
       $('#hero-sub').textContent = t('Check the inputs: dimensions, speeds and pressures must be positive.');
+      const chip = $('#status-chip'); chip.className = 'status-chip error'; chip.textContent = t('Problem');
+      renderBar();
       return;
     }
     $('#hero').classList.remove('invalid');
@@ -301,8 +323,8 @@
     renderVent();
     $('#speed-chart').innerHTML = Charts.speedCurves(res, state, { t, P, w });
     $('#speed-legend').innerHTML = Charts.speedLegend(res, t);
-    $('#speed-note').textContent = t('Pump: speed at its inlet from the speed curve, falling to zero at the ultimate pressure. Chamber: effective speed through the pumping line, S_eff = Q/p. Speed curves: {rough}; {hv}.', {
-      rough: t(curveLabel(state.roughCurve)), hv: res.pumps.hv ? t(curveLabel(state.hvCurve)) : t('no high-vacuum pump'),
+    $('#speed-note').textContent = t('Pump: speed at its inlet from the speed curve, falling to zero at the ultimate pressure. Chamber: effective speed through the pumping line, S_eff = Q/p. Speed curves: {curves}.', {
+      curves: [...new Set([t(curveLabel(state.roughCurve)), res.pumps.hv ? t(curveLabel(state.hvCurve)) : t('no high-vacuum pump')])].join('; '),
     });
     $('#schematic').innerHTML = Drawing.schematic(state, res, { t, fL, fS, fP, compact });
     if (!opts.print) Player.update(state, res, { fP, fTime }, Drawing.layout(state, res, compact));
@@ -314,7 +336,8 @@
     if ($('#steps-card').open) $('#steps').innerHTML = Steps.html(state, res, { t, fP, fQ, fS, fL, fNum, fTime, U });
     renderHints();
     renderLibs();
-    if (!opts.print) Learn.update();
+    renderBar();
+    if (!opts.print) { renderGroups(); remember(); Learn.update(); }
     if ($('#ror').open) { $('#ror-V').value = fmtInput('volume', ror.V); renderRor(); }
   }
 
@@ -348,7 +371,7 @@
 
   /** Pressure scale from atmosphere to extreme-high vacuum, with the result and the target. */
   function renderScale() {
-    const X = (p) => Math.max(0, Math.min(100, (5 - Math.log10(Math.max(p, 1e-12))) / 14 * 100));
+    const X = (p) => Math.max(0, Math.min(100, (5 - Math.log10(Math.max(p, 1e-12))) / 17 * 100));
     const R = Data.RANGES;
     let left = 0;
     $('#scale-ranges').innerHTML = R.map((x, i) => {
@@ -475,7 +498,8 @@
     if (!res.issues.length) { box.hidden = true; return; }
     box.hidden = false;
     const tag = { error: 'Problem', warn: 'Check', info: 'Note' };
-    box.innerHTML = res.issues.map((i) => `<div class="issue ${i.level}"><span class="tag">${esc(t(tag[i.level]))}</span><span>${esc(issueText(i))}</span></div>`).join('');
+    box.innerHTML = res.issues.map((i) => `<div class="issue ${i.level}"><span class="tag">${esc(t(tag[i.level]))}</span><span>${esc(issueText(i))}</span></div>`).join('')
+      + (res.issues.some((i) => /§|\d-\d/.test(i.text)) ? `<p class="card-note">${esc(t('§ and equation numbers refer to the textbook by Suurmeijer, Mulder and Verhoeven, Vacuum Science and Technology.'))}</p>` : '');
   }
 
   function renderLoads() {
@@ -486,7 +510,7 @@
     ];
     const total = L.total || 1e-300;
     let html = '<div class="stack">' + parts.filter((p) => p[1] > 0).map((p) => `<i class="${p[2]}" style="width:${(100 * p[1] / total).toFixed(2)}%"></i>`).join('') + '</div>';
-    html += '<table class="data"><tbody>' + parts.map(([n, v, c]) => `<tr><td><span class="dot ${c}"></span>${esc(t(n))}</td><td>${esc(fQ(v))}</td><td>${esc(I18N.pct(fNum(100 * v / total, 0)))}</td></tr>`).join('');
+    html += '<table class="data"><tbody>' + parts.map(([n, v, c]) => `<tr><td><span class="dot ${c}"></span>${esc(t(n))}</td><td>${esc(fQ(v))}</td><td>${esc((v > 0 && v / total < 0.005 ? '< ' : '') + I18N.pct(fNum(v > 0 ? Math.max(1, 100 * v / total) : 0, 0)))}</td></tr>`).join('');
     html += `<tr class="total"><td>${esc(t('Total (base load)'))}</td><td>${esc(fQ(L.total))}</td><td></td></tr>`;
     if (L.process > 0) html += `<tr><td>${esc(t('Process gas (in operation)'))}</td><td>${esc(fQ(L.process))}</td><td></td></tr>`;
     html += '</tbody></table>';
@@ -498,30 +522,35 @@
   function renderMetrics() {
     const r = res, s = state;
     const st = r.stTarget;
-    const items = [
-      metric('Volume', U.format('volume', r.geo.V)),
-      metric('Inner surface area', U.format('area', r.geo.A, { digits: 2 })),
-      metric('Vacuum range of the target', t(r.range.name)),
+    const small = (q, v, d) => { const min = Math.pow(10, -d); return v > 0 && U.toDisplay(q, v) < min ? `< ${fNum(min, d)} ${U.label(q)}` : U.format(q, v, { digits: d }); };
+    const down = [
       metric('Pressure after the pumping time', fP(r.pEval), null, r.ok ? null : 'error'),
       metric('Base pressure Q/Seff + pu', fP(r.pBaseEval), t('steady state at the gas load of the pumping time')),
       metric('Time to target pressure', fTime(r.pd.tTarget), null, r.pd.tTarget === null ? 'error' : r.pd.tTarget > s.tEval ? 'warn' : null),
+    ];
+    if (r.pumps.hv) down.push(metric('Time to crossover', fTime(r.pd.tCross), fP(s.hvCross), r.pd.tCross === null ? 'error' : null));
+    down.push(metric('Roughing time constant V/S', fTime(r.tau)));
+    if (r.pProc !== null) down.push(metric('Working pressure with process gas', fP(r.pProc)));
+    const speed = [
       metric('Effective pumping speed', fS(r.SeffMain), t('{pct} of the pump speed', { pct: I18N.pct(fNum(100 * r.SeffMain / r.pumpMain.S, 0)) })),
-      metric('Line conductance (molecular)', U.format('speed', r.mainLine.C, { digits: 0 })),
       metric('Required effective speed', isFinite(r.SeffReq) ? fS(r.SeffReq) : '∞', t('Q / (p_target − p_u)')),
       metric('Required pump speed', isFinite(r.SpReq) ? fS(r.SpReq) : t('not possible'), t('behind this line'), isFinite(r.SpReq) && r.SpReq <= r.pumpMain.S ? null : 'warn'),
-      metric('Roughing time constant V/S', fTime(r.tau)),
+      metric('Line conductance (molecular)', U.format('speed', r.mainLine.C, { digits: 0 })),
     ];
-    if (r.pumps.hv) items.push(metric('Time to crossover', fTime(r.pd.tCross), fP(s.hvCross), r.pd.tCross === null ? 'error' : null));
-    if (r.pProc !== null) items.push(metric('Working pressure with process gas', fP(r.pProc)));
-    if (r.backing) items.push(metric('Min. backing pump speed', U.format('roughS', r.backing.Sreq, { digits: 2 }), t('to keep the outlet below {p}', { p: fP(s.hvBacking) }), r.backing.Sreq > r.backing.Shave ? 'error' : null));
-    items.push(
-      metric('Mean free path at the target', U.format('length', st.lam, { sci: true }), t('λ = {k}/p', { k: fNum(r.g.lam1 * 1000, 2) + ' mm·Pa' })),
+    if (r.backing) speed.push(metric('Min. backing pump speed', small('roughS', r.backing.Sreq, 2), t('to keep the outlet below {p}', { p: fP(s.hvBacking) }), r.backing.Sreq > r.backing.Shave ? 'error' : null));
+    const gas = [
+      metric('Volume', U.format('volume', r.geo.V)),
+      metric('Inner surface area', U.format('area', r.geo.A, { digits: 2 })),
+      metric('Vacuum range of the target', t(r.range.name)),
+      metric('Mean free path at the target', U.freePath(st.lam), t('λ = {k}/p', { k: fNum(r.g.lam1 * 1000, 2) + ' mm·Pa' })),
       metric('Knudsen number in the line', U.sci(st.Kn), t(st.regime === 'molecular' ? 'Molecular flow' : st.regime === 'transition' ? 'Transition flow' : 'Viscous flow')),
       metric('Particle density at the target', U.sci(st.n) + ' m⁻³'),
       metric('Monolayer formation time', fTime(st.tMono), t('sticking probability 1')),
       metric('Mean molecular speed', fNum(r.g.vbar, 0) + ' m/s'),
-    );
-    $('#metrics').innerHTML = items.map((m) => `<div class="metric ${m.lv || ''}"><div class="k">${esc(t(m.k))}</div><div class="v">${esc(m.v)}</div>${m.sub ? `<div class="s">${esc(m.sub)}</div>` : ''}</div>`).join('');
+    ];
+    const cells = (items) => items.map((m) => `<div class="metric ${m.lv || ''}"><div class="k">${esc(t(m.k))}</div><div class="v">${esc(m.v)}</div>${m.sub ? `<div class="s">${esc(m.sub)}</div>` : ''}</div>`).join('');
+    $('#metrics').innerHTML = [[t('Pump-down'), down], [t('Pumping speed'), speed], [t('Chamber and gas'), gas]]
+      .map(([h, items]) => `<h3>${esc(h)}</h3><div class="metrics">${cells(items)}</div>`).join('');
   }
 
   function elementName(el) {
@@ -563,16 +592,16 @@
   function renderPumps() {
     const s = state;
     const yes = (ok) => (ok ? '<span class="status ok">✓</span>' : '');
-    const range = (r) => `${fP(r[0])} … ${fP(r[1])}`;
+    const range = (p) => `${fP(p.range[0])} … ${fP(Math.max(p.range[1], p.pu))}`;
     const rows = [`<tr class="section"><td colspan="5">${esc(t('High-vacuum pumps'))}</td></tr>`];
     for (const p of Data.HV_PUMPS) {
       if (p.id === 'none' || p.id === 'custom') continue;
-      rows.push(`<tr class="click${p.id === s.hvType ? ' hl' : ''}" data-hv="${p.id}"><td>${esc(t(p.name))}</td><td>${esc(fP(p.pu))}</td><td>${esc(range(p.range))}</td><td>${esc(fNum(p.speed[0]))} … ${esc(fNum(p.speed[1]))} L/s</td><td>${yes(res.suitable.includes(p.id))}</td></tr>`);
+      rows.push(`<tr class="click${p.id === s.hvType ? ' hl' : ''}" data-hv="${p.id}"><td>${esc(t(p.name))}</td><td>${esc(fP(p.pu))}</td><td>${esc(range(p))}</td><td>${esc(fNum(p.speed[0]))} … ${esc(fNum(p.speed[1]))} L/s</td><td>${yes(res.suitable.includes(p.id))}</td></tr>`);
     }
     rows.push(`<tr class="section"><td colspan="5">${esc(t('Roughing pumps'))}</td></tr>`);
     for (const p of Data.ROUGH_PUMPS) {
       if (p.id === 'custom') continue;
-      rows.push(`<tr class="click${p.id === s.roughType ? ' hl' : ''}" data-rough="${p.id}"><td>${esc(t(p.name))}</td><td>${esc(fP(p.pu))}</td><td>${esc(range(p.range))}</td><td>${esc(fNum(p.speed[0]))} … ${esc(fNum(p.speed[1]))} m³/h</td><td>${yes(res.suitableRough.includes(p.id))}</td></tr>`);
+      rows.push(`<tr class="click${p.id === s.roughType ? ' hl' : ''}" data-rough="${p.id}"><td>${esc(t(p.name))}</td><td>${esc(fP(p.pu))}</td><td>${esc(range(p))}</td><td>${esc(fNum(p.speed[0]))} … ${esc(fNum(p.speed[1]))} m³/h</td><td>${yes(res.suitableRough.includes(p.id))}</td></tr>`);
     }
     const head = `<thead><tr><th>${esc(t('Pump'))}</th><th>${esc(t('Ultimate pressure'))}</th><th>${esc(t('Working range'))}</th><th>${esc(t('Typical speed'))}</th><th>${esc(t('Target'))}</th></tr></thead>`;
     $('#pump-table').innerHTML = `<table class="data">${head}<tbody>${rows.join('')}</tbody></table><p class="card-note">${esc(t('Click a row to use that pump type.'))}</p>`;
@@ -671,6 +700,12 @@
       if (ro) { state.roughType = ro.dataset.rough; applyPumpDefaults('rough'); fillSelects(); writeInputs(); render(); return; }
       const ga = e.target.closest('[data-gas]');
       if (ga) { state.gas = ga.dataset.gas; fillSelects(); render(); }
+    });
+
+    for (const tip of $$('.tip')) tip.setAttribute('role', 'button');
+    document.addEventListener('keydown', (e) => {
+      const tip = (e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.tip');
+      if (tip) { e.preventDefault(); toast(tip.getAttribute('title')); }
     });
 
     const help = $('#help');
@@ -887,6 +922,80 @@
   }
   const shareUrl = () => location.href.split('#')[0] + '#d=' + encodeState();
 
+  // ---------- The visitor's own work: kept in this browser, with undo ----------
+  const KEEP = APP + '.design', past = [];
+  let lastEnc = null, lastAt = 0;
+  function recall() { try { const v = localStorage.getItem(KEEP); return v && decodeState(v); } catch (e) { return null; } }
+  function remember() {
+    const enc = encodeState();
+    if (lastEnc === null) lastEnc = enc;
+    if (enc !== lastEnc) {
+      // Typing one number is one step: changes within a second belong together.
+      if (Date.now() - lastAt > 1000 || !past.length) { past.push(lastEnc); if (past.length > 50) past.shift(); }
+      lastAt = Date.now(); lastEnc = enc;
+      // After an edit the address no longer describes the design; a reload would bring back the old one.
+      if (/^#d=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+      try { localStorage.setItem(KEEP, enc); } catch (e) { /* storage unavailable */ }
+    }
+    $('#undo').disabled = !past.length;
+  }
+  function restore(enc) {
+    state = Object.assign(Presets.clone(Presets.DEFAULTS), decodeState(enc));
+    lastEnc = enc;
+    try { localStorage.setItem(KEEP, enc); } catch (e) { /* storage unavailable */ }
+    fillSelects(); writeInputs(); render();
+  }
+
+  // On narrow screens the input groups fold, and a bar at the bottom shows the result while typing.
+  const narrow = matchMedia('(max-width: 1000px)');
+  function openGroup(fs, on) {
+    fs.classList.toggle('closed', !on);
+    const h = fs.querySelector('.fs-title');
+    if (narrow.matches) h.setAttribute('aria-expanded', String(on));
+  }
+  function renderGroups() {
+    const s = state, hv = Data.hv(s.hvType);
+    const sum = [
+      U.format('volume', res.geo.V), `${fP(s.target)} · ${fTime(s.tEval)}`, fQ(res.loadsEval.total),
+      `${t(Data.rough(s.roughType).name)} · ${U.format('roughS', s.roughS, { digits: 0 })}`,
+      hv.id === 'none' ? t(hv.name) : `${t(hv.name)} · ${fS(s.hvS)}`, t(res.struct && res.struct.util > 1 ? 'Too weak' : 'OK'),
+    ];
+    $$('#form .fs-title small').forEach((el, i) => { el.textContent = sum[i]; });
+  }
+  function renderBar() {
+    $('#bar-value').textContent = res ? fP(res.pEval) : '—';
+    $('#bar-sub').textContent = res ? t('Pressure after {t} of pumping', { t: fTime(state.tEval) }) : t('Check the marked field.');
+    const chip = $('#status-chip'), b = $('#bar-chip');
+    b.className = chip.className; b.textContent = chip.textContent;
+  }
+  function bindWork() {
+    $('#undo').addEventListener('click', () => { if (past.length) restore(past.pop()); });
+    $('#reset').addEventListener('click', () => {
+      lastAt = 0; // a step of its own, so that Undo brings the design back
+      state = Presets.clone(Presets.DEFAULTS);
+      fillSelects(); writeInputs(); render();
+      toast(t('Started over with the standard chamber. Undo brings your design back.'));
+    });
+    const groups = $$('#form fieldset');
+    const fold = () => groups.forEach((fs, i) => {
+      const h = fs.querySelector('.fs-title');
+      if (narrow.matches) { h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0'); openGroup(fs, i < 2); }
+      else { fs.classList.remove('closed'); for (const a of ['role', 'tabindex', 'aria-expanded']) h.removeAttribute(a); }
+    });
+    for (const fs of groups) {
+      const h = fs.querySelector('.fs-title'), sm = document.createElement('small');
+      h.appendChild(sm);
+      const flip = () => { if (narrow.matches) openGroup(fs, fs.classList.contains('closed')); };
+      h.addEventListener('click', flip);
+      h.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    }
+    fold();
+    narrow.addEventListener('change', fold);
+    if ('IntersectionObserver' in window) new IntersectionObserver((es) => {
+      document.body.classList.toggle('editing', es[es.length - 1].isIntersecting);
+    }, { rootMargin: '0px 0px -120px 0px' }).observe($('#form'));
+  }
+
   let toastTimer;
   function toast(msg) {
     const box = $('#toast');
@@ -905,13 +1014,15 @@
     } catch (e) { /* storage unavailable */ }
     const m = location.hash.match(/#d=([\w-]+)/);
     const loaded = m && decodeState(m[1]);
-    if (loaded) state = Object.assign(Presets.clone(Presets.DEFAULTS), loaded);
+    const kept = !loaded && recall();
+    if (loaded || kept) state = Object.assign(Presets.clone(Presets.DEFAULTS), loaded || kept);
     fillSelects();
     writeInputs();
     bindForm();
     bindToolbar();
     bindRor();
     bindSections();
+    bindWork();
     ChartCursor.init(() => ({ r: res, f: { fP, fTime } }));
     Player.init();
     Learn.init();

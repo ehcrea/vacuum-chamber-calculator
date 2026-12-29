@@ -33,13 +33,13 @@
   const draw = {
     scale() {
       const p = val.scale >= 5 ? 101325 : Math.pow(10, val.scale), n = P.gasState(air, p, 1);
-      const X = (e) => 20 + (5 - e) / 15 * (W - 40);
-      const edges = [5, 2, -1, -4, -7, -10], cls = ['a', 'b', 'c', 'd', 'e'];
+      const X = (e) => 20 + (5 - e) / 17 * (W - 40);
+      const edges = [5, 2, -1, -6, -9, -12], cls = ['a', 'b', 'c', 'd', 'e'];
       const name = root.Data.RANGES;
       const at = name.findIndex((x) => p >= x.lo);
       let b = '';
       for (let i = 0; i < 5; i++) b += `<rect class="rng ${cls[i]}${i === at ? ' on' : ''}" x="${X(edges[i])}" y="118" width="${X(edges[i + 1]) - X(edges[i]) - 2}" height="22" rx="3"/>`;
-      for (const e of [5, 2, -1, -4, -7, -10]) b += text(X(e), 158, fP(Math.pow(10, e)), 'tick', e === 5 ? 'start' : e === -10 ? 'end' : 'middle');
+      for (const e of edges) b += text(X(e), 158, fP(Math.pow(10, e)), 'tick', e === 5 ? 'start' : e === -12 ? 'end' : 'middle');
       b += `<path class="pin" d="M${X(val.scale)} 116l-7 -11h14z"/>`;
       b += text(W / 2, 38, t(PLACES.find((x) => p >= x[0])[1]), 'viz-big', 'middle') + text(W / 2, 62, p > 1e5 ? fP(p) : `${fP(p)} · ${t(name[at].name)}`, 'mark-text', 'middle');
       put('scale', svg(b, t('Pressure')));

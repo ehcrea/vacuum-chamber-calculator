@@ -44,8 +44,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=12">
-  <link rel="stylesheet" href="../css/suite.css?v=12">
+  <link rel="stylesheet" href="../css/style.css?v=16">
+  <link rel="stylesheet" href="../css/suite.css?v=16">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -57,7 +57,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vakuumkammer-Rechner</h1>
-        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.5</p>
+        <p class="subtitle">Gaslast · Leitwert · Auspumpen · Wandprüfung · v1.6</p>
       </div>
     </div>
     <div class="toolbar">
@@ -105,6 +105,11 @@
   <main class="layout">
     <!-- ================= INPUTS ================= -->
     <form class="inputs" id="form" autocomplete="off" novalidate>
+      <div class="work">
+        <span>In diesem Browser gespeichert</span>
+        <button type="button" class="btn btn-small" id="undo" disabled>Rückgängig</button>
+        <button type="button" class="btn btn-small" id="reset">Neu beginnen</button>
+      </div>
       <fieldset aria-labelledby="group-1">
         <div class="fs-title" id="group-1"><span class="step">1</span>Kammer</div>
         <div class="layout-picker" role="radiogroup" aria-label="Kammerform" id="shape-picker">
@@ -326,7 +331,7 @@
 
       <div class="card" id="sec-results">
         <h2>Ergebnisse</h2>
-        <div class="metrics" id="metrics"></div>
+        <div id="metrics"></div>
       </div>
 
       <div class="card">
@@ -341,7 +346,7 @@
       </div>
       <div class="card" id="sec-pumps">
         <div class="card-head"><h2>Pumpenauswahl</h2></div>
-        <p class="card-note">Pumpentypen, deren Arbeitsbereich den Zieldruck abdeckt (Tabellen in Kapitel 4). Der Arbeitsbereich endet 5- bis 10-mal über dem Enddruck.</p>
+        <p class="card-note">Pump types whose working range covers the target pressure (chapter 4 tables). The working range ends 5 to 10 times above the ultimate pressure.</p>
         <div class="table-wrap" id="pump-table"></div>
       </div>
 
@@ -377,6 +382,7 @@
 <li><b>Auspumpen.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), mit Exponentialschritten integriert (7.4, 7.7); das Saugvermögen sinkt wie S₀·(1 − p_u/p) (7.8), der Durchfluss ist durch kritische Strömung im engsten Querschnitt der Leitung begrenzt, eine optionale Wälzkolbenpumpe übernimmt unter ihrem Einschaltdruck und die Hochvakuumpumpe beim Umschaltdruck. Das 1/t-Gesetz wird über seinen Gültigkeitsbereich von einigen zehn Stunden hinaus mit Warnung extrapoliert.</li>
 <li><b>Pumpen.</b> Enddrücke, Arbeitsbereiche und typisches Saugvermögen aus den Tabellen von Kapitel 4; der Arbeitsbereich endet 5- bis 10-mal über dem Enddruck. Vorpumpe: S_b ≥ Q_max/p_b,max (Aufgaben 4-3, 4-6).</li>
 <li><b>Saugvermögenskurven und Flansche (nicht aus dem Buch).</b> Standardmäßig folgt jede Pumpe einer typischen Kurve ihres Typs, allgemeine Formen aus Herstellerdatenblättern: Turbopumpen verlieren oberhalb von etwa 10⁻¹ Pa an Saugvermögen, Diffusionspumpen sind oberhalb von etwa 10⁻¹ Pa überlastet, Ionenpumpen sind um 10⁻⁴ Pa am schnellsten. Sie können ein konstantes Saugvermögen wählen oder die Kurve aus dem Datenblatt Ihrer Pumpe eingeben. Flanschbauteile (KF, ISO-K/F, CF) werden als Rohre mit dem typischen Innendurchmesser des Flansches gerechnet: Bogen- und T-Stück-Schenkel d + 25 mm, Schieberventile 0,3·d + 45 mm Baulänge, Eckventile als Bogen mit scharfer Umlenkung. Prüfen Sie Innendurchmesser und Längen der tatsächlichen Bauteile.</li>
+<li><b>Vakuumbereiche.</b> Die Grenzen folgen ISO 3529-1:2019: Grobvakuum über 100 Pa, Feinvakuum bis 0,1 Pa, Hochvakuum bis 10⁻⁶ Pa, Ultrahochvakuum bis 10⁻⁹ Pa, darunter extremes Hochvakuum. Das Buch verwendet ältere Grenzen (Bild 5.1).</li>
 <li><b>Gaszusammensetzung und Belüften (nicht aus dem Buch).</b> Jede Gasquelle hat eine typische Zusammensetzung: nicht ausgeheizte Metalle, Glas und Keramik 85 % Wasserdampf, 5 % Wasserstoff, 10 % CO, CO₂ und Kohlenwasserstoffe; ausgeheizte Metalle 85 % Wasserstoff; Polymere 70 % Wasserdampf; Lecks und Permeation Luft. Die Partialdrücke folgen V·dp_i/dt = Q_i − S·p_i mit dem Saugvermögen der Auspumpsimulation, für alle Gase gleich. Belüften: isentrope Strömung durch eine ideale Blende aus 1 atm (Ausflusszahl 1), kritisch unterhalb des kritischen Druckverhältnisses (0,53 für Luft), Gas in der Kammer bei Wandtemperatur.</li>
 <li><b>Wandfestigkeit (nicht im Buch).</b> Zylinder: elastisches Beulen nach Windenburg–Trilling mit der Grenze für lange Zylinder 2E/(1−ν²)·(t/D)³; Kugeln: 0,25·E·(t/Rₒ)², eine untere Schranke, die mit dem Standard-Sicherheitsfaktor 4 dem elastischen zulässigen Druck nach ASME VIII-1 UG-28(d) entspricht; ebene Platten unter 1 atm: Formeln nach Roark für eingespannte oder frei aufgelagerte Rechteck- und Kreisplatten. Stutzen, Flansche, Schweißnähte und Versteifungen brauchen einen eigenen Nachweis nach dem geltenden Druckbehälter-Regelwerk.</li>
 <li><b>Nicht enthalten.</b> Unterschiedliches Saugvermögen je Gas, Kompressionsverhältnis von Turbopumpen, Desorptionsspitzen beim Ausheizen, diffusionsbegrenzte Ausgasung, virtuelle Lecks, Leitwert komplexer Geometrien (ein Element mit festem Leitwert verwenden), thermische Transpiration.</li>
@@ -394,7 +400,7 @@
       <article class="lesson" role="tabpanel" id="lesson-scale" data-lesson="scale" aria-labelledby="tab-scale">
         <div class="lesson-pic">
           <div class="drawing viz"></div>
-          <label>Druck<input type="range" data-val="scale" min="-5" max="10" step="0.1" value="-5"></label>
+          <label>Druck<input type="range" data-val="scale" min="-5" max="12" step="0.1" value="-5"></label>
           <p class="lesson-read"></p>
         </div>
         <div class="lesson-text">
@@ -479,7 +485,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Schließen" aria-label="Schließen">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.5 · von E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakuumkammer-Rechner</h2><p>Version 1.6 · von E. Tozlu</p></div></div>
 <p>Ein kostenloses Browser-Werkzeug zur Auslegung einer Vakuumkammer und ihres Pumpsystems. Es summiert die Gaslast aus Ausgasung, Permeation durch Dichtungen und Lecks, berechnet den Leitwert der Pumpleitungen und das effektive Saugvermögen, simuliert das Auspumpen ab Atmosphäre und prüft die Wände gegen Einbeulen. Alle Berechnungen laufen in Ihrem Browser.</p>
 <p>Formeln, Werkstoffdaten und Rechenbeispiele stammen aus dem Lehrbuch <i>Vacuum Science and Technology</i> von Bart Suurmeijer, Theo Mulder und Jan Verhoeven; die Gleichungsnummern der Schritt-für-Schritt-Berechnung beziehen sich darauf. Die Wandprüfung verwendet die Plattenformeln nach Roark und die Beulformel nach Windenburg–Trilling. Keine Verbindung zu oder Empfehlung durch die Autoren oder den Verlag.</p>
 <p>Erstellt von E. Tozlu. Weitere Engineering-Werkzeuge und Projekte auf <a href="https://tools.ehcrea.com" target="_blank" rel="noopener">tools.ehcrea.com</a> und <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -586,23 +592,28 @@
     </div>
     <div class="ror-out" id="ror-out" aria-live="polite"></div>
   </dialog>
+  <button type="button" class="result-bar" data-go="hero">
+    <span><b id="bar-value" data-i18n-skip>—</b><small id="bar-sub" data-i18n-skip></small></span>
+    <span id="bar-chip" data-i18n-skip></span>
+    <span class="bar-go">Ergebnisse ansehen</span>
+  </button>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=12"></script>
-  <script src="../js/i18n.js?v=12"></script>
-  <script src="../js/data.js?v=12"></script>
-  <script src="../js/physics.js?v=12"></script>
-  <script src="../js/presets.js?v=12"></script>
-  <script src="../js/steps.js?v=12"></script>
-  <script src="../js/drawing.js?v=12"></script>
-  <script src="../js/ror.js?v=12"></script>
-  <script src="../js/charts.js?v=12"></script>
-  <script src="../js/cursor.js?v=12"></script>
-  <script src="../js/player.js?v=12"></script>
-  <script src="../js/learn.js?v=12"></script>
-  <script src="../js/report.js?v=12"></script>
-  <script src="../js/app.js?v=12"></script>
-<script src="../js/suite.js?v=12" data-tool="vac"></script>
+  <script src="../js/units.js?v=16"></script>
+  <script src="../js/i18n.js?v=16"></script>
+  <script src="../js/data.js?v=16"></script>
+  <script src="../js/physics.js?v=16"></script>
+  <script src="../js/presets.js?v=16"></script>
+  <script src="../js/steps.js?v=16"></script>
+  <script src="../js/drawing.js?v=16"></script>
+  <script src="../js/ror.js?v=16"></script>
+  <script src="../js/charts.js?v=16"></script>
+  <script src="../js/cursor.js?v=16"></script>
+  <script src="../js/player.js?v=16"></script>
+  <script src="../js/learn.js?v=16"></script>
+  <script src="../js/report.js?v=16"></script>
+  <script src="../js/app.js?v=16"></script>
+<script src="../js/suite.js?v=16" data-tool="vac"></script>
 </body>
 </html>

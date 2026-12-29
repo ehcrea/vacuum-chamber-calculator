@@ -44,8 +44,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=12">
-  <link rel="stylesheet" href="../css/suite.css?v=12">
+  <link rel="stylesheet" href="../css/style.css?v=16">
+  <link rel="stylesheet" href="../css/suite.css?v=16">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -57,7 +57,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vacuümkamer-calculator</h1>
-        <p class="subtitle">Gaslast · geleiding · afpompen · wandcontrole · v1.5</p>
+        <p class="subtitle">Gaslast · geleiding · afpompen · wandcontrole · v1.6</p>
       </div>
     </div>
     <div class="toolbar">
@@ -105,6 +105,11 @@
   <main class="layout">
     <!-- ================= INPUTS ================= -->
     <form class="inputs" id="form" autocomplete="off" novalidate>
+      <div class="work">
+        <span>Bewaard in deze browser</span>
+        <button type="button" class="btn btn-small" id="undo" disabled>Ongedaan maken</button>
+        <button type="button" class="btn btn-small" id="reset">Opnieuw beginnen</button>
+      </div>
       <fieldset aria-labelledby="group-1">
         <div class="fs-title" id="group-1"><span class="step">1</span>Kamer</div>
         <div class="layout-picker" role="radiogroup" aria-label="Kamervorm" id="shape-picker">
@@ -326,7 +331,7 @@
 
       <div class="card" id="sec-results">
         <h2>Resultaten</h2>
-        <div class="metrics" id="metrics"></div>
+        <div id="metrics"></div>
       </div>
 
       <div class="card">
@@ -341,7 +346,7 @@
       </div>
       <div class="card" id="sec-pumps">
         <div class="card-head"><h2>Pompkeuze</h2></div>
-        <p class="card-note">Pomptypes waarvan het werkgebied de beoogde druk dekt (tabellen hoofdstuk 4). Het werkgebied eindigt 5 tot 10 keer boven de einddruk.</p>
+        <p class="card-note">Pump types whose working range covers the target pressure (chapter 4 tables). The working range ends 5 to 10 times above the ultimate pressure.</p>
         <div class="table-wrap" id="pump-table"></div>
       </div>
 
@@ -377,6 +382,7 @@
 <li><b>Afpompen.</b> V·dp/dt = Q(t) − S_eff·(p − p_u), geïntegreerd met exponentiële stappen (7.4, 7.7); de pompsnelheid daalt als S₀·(1 − p_u/p) (7.8), het debiet is begrensd door gesmoorde stroming in de nauwste doorsnede van de leiding, een optionele rootspomp neemt over onder zijn inschakeldruk en de hoogvacuümpomp bij de omschakeldruk. De 1/t-wet wordt met een waarschuwing voorbij zijn geldigheid van enkele tientallen uren geëxtrapoleerd.</li>
 <li><b>Pompen.</b> Einddrukken, werkgebieden en typische snelheden uit de tabellen van hoofdstuk 4; het werkgebied eindigt 5 tot 10 keer boven de einddruk. Voorpomp: S_b ≥ Q_max/p_b,max (opgaven 4-3, 4-6).</li>
 <li><b>Snelheidscurves en flenzen (niet uit het boek).</b> Standaard volgt elke pomp een typische curve voor zijn type, algemene vormen uit datasheets van fabrikanten: turbopompen verliezen snelheid boven ongeveer 10⁻¹ Pa, diffusiepompen raken overbelast boven ongeveer 10⁻¹ Pa, ionenpompen zijn het snelst rond 10⁻⁴ Pa. U kunt een constante snelheid kiezen of de curve uit de datasheet van uw pomp invoeren. Flensonderdelen (KF, ISO-K/F, CF) worden berekend als buizen met de typische binnendiameter van de flens: benen van bochten en T-stukken d + 25 mm, schuifafsluiters 0,3·d + 45 mm inbouwlengte, hoekkleppen als een bocht met een scherpe hoek. Controleer de binnendiameter en lengtes van de werkelijke onderdelen.</li>
+<li><b>Vacuümgebieden.</b> De grenzen volgen ISO 3529-1:2019: grof vacuüm boven 100 Pa, fijn tot 0,1 Pa, hoog tot 10⁻⁶ Pa, ultrahoog tot 10⁻⁹ Pa en extreem hoog daaronder. Het boek gebruikt oudere grenzen (figuur 5.1).</li>
 <li><b>Gassamenstelling en beluchten (niet uit het boek).</b> Elke gasbron heeft een typische samenstelling: niet-uitgestookte metalen, glas en keramiek 85 % waterdamp, 5 % waterstof, 10 % CO, CO₂ en koolwaterstoffen; uitgestookte metalen 85 % waterstof; polymeren 70 % waterdamp; lekken en permeatie lucht. De partiële drukken volgen V·dp_i/dt = Q_i − S·p_i met de snelheid van de afpompsimulatie, gelijk voor alle gassen. Beluchten: isentrope stroming door een ideale opening vanuit 1 atm (uitstroomcoëfficiënt 1), gesmoord onder de kritische drukverhouding (0,53 voor lucht), met het gas in de kamer op wandtemperatuur.</li>
 <li><b>Wandsterkte (niet in het boek).</b> Cilinders: elastische knik volgens Windenburg–Trilling met de grens voor lange cilinders 2E/(1−ν²)·(t/D)³; bollen: 0,25·E·(t/Rₒ)², een ondergrens die met de standaardveiligheidsfactor 4 gelijk is aan de elastische toelaatbare druk volgens ASME VIII-1 UG-28(d); vlakke platen onder 1 atm: formules van Roark voor ingeklemde of vrij opgelegde rechthoekige en ronde platen. Aansluitingen, flenzen, lassen en verstijvingen vragen een aparte toets aan de geldende drukvatnorm.</li>
 <li><b>Niet inbegrepen.</b> Verschillende pompsnelheden per gas, compressieverhouding van turbopompen, desorptiepieken bij uitstoken, diffusiebegrensde ontgassing, virtuele lekken, geleiding van complexe geometrieën (gebruik een element met vaste geleiding), thermische transpiratie.</li>
@@ -394,7 +400,7 @@
       <article class="lesson" role="tabpanel" id="lesson-scale" data-lesson="scale" aria-labelledby="tab-scale">
         <div class="lesson-pic">
           <div class="drawing viz"></div>
-          <label>Druk<input type="range" data-val="scale" min="-5" max="10" step="0.1" value="-5"></label>
+          <label>Druk<input type="range" data-val="scale" min="-5" max="12" step="0.1" value="-5"></label>
           <p class="lesson-read"></p>
         </div>
         <div class="lesson-text">
@@ -479,7 +485,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Sluiten" aria-label="Sluiten">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuümkamer-calculator</h2><p>Versie 1.5 · door E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vacuümkamer-calculator</h2><p>Versie 1.6 · door E. Tozlu</p></div></div>
 <p>Een gratis browsertool voor het ontwerpen van een vacuümkamer en het pompsysteem. De tool telt de gaslast op uit ontgassing, permeatie door afdichtingen en lekken, berekent de geleiding van de pompleidingen en de effectieve pompsnelheid, simuleert het afpompen vanaf atmosfeer en controleert de wanden op bezwijken. Alle berekeningen draaien in uw browser.</p>
 <p>De formules, materiaalgegevens en uitgewerkte voorbeelden komen uit het leerboek <i>Vacuum Science and Technology</i> van Bart Suurmeijer, Theo Mulder en Jan Verhoeven; de vergelijkingsnummers in de stapsgewijze berekening verwijzen daarnaar. De wandcontrole gebruikt de plaatformules van Roark en de knikformule van Windenburg–Trilling. Niet gelieerd aan of goedgekeurd door de auteurs of de uitgever.</p>
 <p>Gemaakt door E. Tozlu. Meer engineeringtools en projecten op <a href="https://tools.ehcrea.com" target="_blank" rel="noopener">tools.ehcrea.com</a> en <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -586,23 +592,28 @@
     </div>
     <div class="ror-out" id="ror-out" aria-live="polite"></div>
   </dialog>
+  <button type="button" class="result-bar" data-go="hero">
+    <span><b id="bar-value" data-i18n-skip>—</b><small id="bar-sub" data-i18n-skip></small></span>
+    <span id="bar-chip" data-i18n-skip></span>
+    <span class="bar-go">Bekijk resultaten</span>
+  </button>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=12"></script>
-  <script src="../js/i18n.js?v=12"></script>
-  <script src="../js/data.js?v=12"></script>
-  <script src="../js/physics.js?v=12"></script>
-  <script src="../js/presets.js?v=12"></script>
-  <script src="../js/steps.js?v=12"></script>
-  <script src="../js/drawing.js?v=12"></script>
-  <script src="../js/ror.js?v=12"></script>
-  <script src="../js/charts.js?v=12"></script>
-  <script src="../js/cursor.js?v=12"></script>
-  <script src="../js/player.js?v=12"></script>
-  <script src="../js/learn.js?v=12"></script>
-  <script src="../js/report.js?v=12"></script>
-  <script src="../js/app.js?v=12"></script>
-<script src="../js/suite.js?v=12" data-tool="vac"></script>
+  <script src="../js/units.js?v=16"></script>
+  <script src="../js/i18n.js?v=16"></script>
+  <script src="../js/data.js?v=16"></script>
+  <script src="../js/physics.js?v=16"></script>
+  <script src="../js/presets.js?v=16"></script>
+  <script src="../js/steps.js?v=16"></script>
+  <script src="../js/drawing.js?v=16"></script>
+  <script src="../js/ror.js?v=16"></script>
+  <script src="../js/charts.js?v=16"></script>
+  <script src="../js/cursor.js?v=16"></script>
+  <script src="../js/player.js?v=16"></script>
+  <script src="../js/learn.js?v=16"></script>
+  <script src="../js/report.js?v=16"></script>
+  <script src="../js/app.js?v=16"></script>
+<script src="../js/suite.js?v=16" data-tool="vac"></script>
 </body>
 </html>

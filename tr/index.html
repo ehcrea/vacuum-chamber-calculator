@@ -44,8 +44,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0f1216" media="(prefers-color-scheme: dark)">
-  <link rel="stylesheet" href="../css/style.css?v=12">
-  <link rel="stylesheet" href="../css/suite.css?v=12">
+  <link rel="stylesheet" href="../css/style.css?v=16">
+  <link rel="stylesheet" href="../css/suite.css?v=16">
   <script>
     // Apply the saved theme before first paint to avoid a flash.
     try { const t = (localStorage.getItem('ehcrea.theme') || localStorage.getItem('vacuum.theme')); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) { /* storage unavailable */ }
@@ -57,7 +57,7 @@
       <img class="logo" src="../icons/favicon.svg" alt="" width="30" height="30">
       <div>
         <h1>Vakum Haznesi Hesaplayıcısı</h1>
-        <p class="subtitle">Gaz yükü · iletkenlik · vakuma alma · cidar dayanımı · v1.5</p>
+        <p class="subtitle">Gaz yükü · iletkenlik · vakuma alma · cidar dayanımı · v1.6</p>
       </div>
     </div>
     <div class="toolbar">
@@ -105,6 +105,11 @@
   <main class="layout">
     <!-- ================= INPUTS ================= -->
     <form class="inputs" id="form" autocomplete="off" novalidate>
+      <div class="work">
+        <span>Bu tarayıcıda kayıtlı</span>
+        <button type="button" class="btn btn-small" id="undo" disabled>Geri al</button>
+        <button type="button" class="btn btn-small" id="reset">Baştan başla</button>
+      </div>
       <fieldset aria-labelledby="group-1">
         <div class="fs-title" id="group-1"><span class="step">1</span>Hazne</div>
         <div class="layout-picker" role="radiogroup" aria-label="Hazne geometrisi" id="shape-picker">
@@ -326,7 +331,7 @@
 
       <div class="card" id="sec-results">
         <h2>Sonuçlar</h2>
-        <div class="metrics" id="metrics"></div>
+        <div id="metrics"></div>
       </div>
 
       <div class="card">
@@ -341,7 +346,7 @@
       </div>
       <div class="card" id="sec-pumps">
         <div class="card-head"><h2>Pompa seçimi</h2></div>
-        <p class="card-note">Çalışma aralığı hedef basıncı kapsayan pompa türleri (bölüm 4 tabloları). Çalışma aralığının alt sınırı, nihai basıncın 5 ila 10 katı düzeyindedir.</p>
+        <p class="card-note">Pump types whose working range covers the target pressure (chapter 4 tables). The working range ends 5 to 10 times above the ultimate pressure.</p>
         <div class="table-wrap" id="pump-table"></div>
       </div>
 
@@ -377,6 +382,7 @@
 <li><b>Vakuma alma.</b> V·dp/dt = Q(t) − S_eff·(p − p_u) denklemi üstel adımlar kullanılarak sayısal integrasyonla çözülür (7.4, 7.7). Pompa hızı S₀·(1 − p_u/p) bağıntısına göre azalır (7.8); gaz akısı, hattın en dar kesitindeki boğulmuş akışla sınırlanır. İsteğe bağlı Roots pompası devreye girme basıncının altında, yüksek vakum pompası ise geçiş basıncında devreye girer. 1/t bağıntısı, geçerli olduğu birkaç on saatlik sürenin ötesine bir uyarıyla birlikte ekstrapole edilir.</li>
 <li><b>Pompalar.</b> Nihai basınçlar, çalışma aralıkları ve tipik hızlar bölüm 4 tablolarından alınmıştır; çalışma aralığı nihai basıncın 5 ila 10 katında sona erer. Ön vakum pompası: S_b ≥ Q_max/p_b,max (alıştırma 4-3, 4-6).</li>
 <li><b>Hız eğrileri ve flanşlar (kitapta yok).</b> Varsayılan olarak her pompa kendi türü için tipik bir hız eğrisini izler; bunlar üretici kataloglarından alınmış genel biçimlerdir: turbomoleküler pompalar yaklaşık 10⁻¹ Pa üzerinde hız kaybeder, difüzyon pompaları yaklaşık 10⁻¹ Pa üzerinde aşırı yüklenir, iyon pompaları en yüksek hıza 10⁻⁴ Pa civarında ulaşır. Sabit bir hız seçebilir ya da pompanızın katalogdaki eğrisini girebilirsiniz. Flanşlı parçalar (KF, ISO-K/F, CF), flanşın tipik iç çapında borular olarak hesaplanır: dirsek ve T parça kolları d + 25 mm, sürgülü vanalar 0,3·d + 45 mm yüzden yüze boy, köşe vanalar keskin dönüşlü bir dirsek olarak alınır. Gerçek parçaların iç çapını ve boylarını kontrol edin.</li>
+<li><b>Vakum aralıkları.</b> Sınırlar ISO 3529-1:2019'a göredir: kaba vakum 100 Pa üzeri, orta vakum 0,1 Pa'a, yüksek vakum 10⁻⁶ Pa'a, ultra yüksek vakum 10⁻⁹ Pa'a kadar; bunun altı aşırı yüksek vakumdur. Kitap daha eski sınırları kullanır (şekil 5.1).</li>
 <li><b>Gaz bileşimi ve havalandırma (kitapta yok).</b> Her gaz kaynağının tipik bir bileşimi vardır: fırınlanmamış metaller, cam ve seramik %85 su buharı, %5 hidrojen, %10 CO, CO₂ ve hidrokarbonlar; fırınlanmış metaller %85 hidrojen; polimerler %70 su buharı; kaçaklar ve geçirgenlik hava. Kısmi basınçlar, vakuma alma simülasyonunun tüm gazlar için aynı olan hızıyla V·dp_i/dt = Q_i − S·p_i denklemini izler. Havalandırma: 1 atm'den ideal bir orifisten izentropik akış (boşalma katsayısı 1), kritik basınç oranının (hava için 0,53) altında kritik akış; haznedeki gaz duvar sıcaklığında.</li>
 <li><b>Cidar dayanımı (kitapta yer almaz).</b> Silindirler: uzun silindir sınırı 2E/(1−ν²)·(t/D)³ ile birlikte Windenburg–Trilling elastik burkulma formülü. Küreler: alt sınır olarak 0,25·E·(t/Rₒ)²; bu değer, varsayılan güvenlik katsayısı 4 ile ASME VIII-1 UG-28(d)'deki elastik izin verilen basınca eşittir. 1 atm yük altındaki düz plakalar: ankastre ya da basit mesnetli dikdörtgen ve dairesel plakalar için Roark formülleri. Portlar, flanşlar, kaynaklar ve takviyeler ilgili basınçlı kap standardına göre ayrıca kontrol edilmelidir.</li>
 <li><b>Kapsam dışı olanlar.</b> Gaza göre değişen pompalama hızları, turbomoleküler pompaların sıkıştırma oranı, fırınlama sırasındaki desorpsiyon tepeleri, difüzyon denetimli gaz salımı, sanal kaçaklar, karmaşık geometrilerin iletkenliği (bunlar için sabit iletkenlik elemanını kullanın) ve ısıl transpirasyon.</li>
@@ -394,7 +400,7 @@
       <article class="lesson" role="tabpanel" id="lesson-scale" data-lesson="scale" aria-labelledby="tab-scale">
         <div class="lesson-pic">
           <div class="drawing viz"></div>
-          <label>Basınç<input type="range" data-val="scale" min="-5" max="10" step="0.1" value="-5"></label>
+          <label>Basınç<input type="range" data-val="scale" min="-5" max="12" step="0.1" value="-5"></label>
           <p class="lesson-read"></p>
         </div>
         <div class="lesson-text">
@@ -479,7 +485,7 @@
 
   <dialog class="about" id="about" aria-labelledby="about-title">
     <form method="dialog"><button class="btn btn-icon about-close" title="Kapat" aria-label="Kapat">✕</button></form>
-    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakum Haznesi Hesaplayıcısı</h2><p>Sürüm 1.5 · E. Tozlu</p></div></div>
+    <div data-i18n-html="about"><!--i18n:about--><div class="about-head"><img src="../icons/favicon.svg" alt=""><div><h2 id="about-title">Vakum Haznesi Hesaplayıcısı</h2><p>Sürüm 1.6 · E. Tozlu</p></div></div>
 <p>Vakum haznesi ve pompalama sistemi tasarımına yönelik, tarayıcıda çalışan ücretsiz bir araçtır. Gaz salımı, contalardan permeasyon ve kaçakların oluşturduğu gaz yükünü hesaplar; pompalama hatlarının iletkenliğini ve etkin pompalama hızını belirler; atmosfer basıncından başlayan vakuma alma sürecini benzetimle hesaplar ve cidarların çökme dayanımını denetler. Tüm hesaplamalar tarayıcınızda yapılır.</p>
 <p>Formüller, malzeme verileri ve çözümlü örnekler Bart Suurmeijer, Theo Mulder ve Jan Verhoeven'in <i>Vacuum Science and Technology</i> adlı ders kitabından alınmıştır; adım adım hesaplamada verilen denklem numaraları bu kitaptaki numaralarla aynıdır. Cidar dayanımı denetiminde Roark'ın plaka formülleri ile Windenburg–Trilling burkulma formülü kullanılır. Araç, yazarlar veya yayıneviyle bağlantılı değildir ve onlar tarafından onaylanmamıştır.</p>
 <p>E. Tozlu tarafından geliştirilmiştir. Diğer mühendislik araçları ve projeler için: <a href="https://tools.ehcrea.com" target="_blank" rel="noopener">tools.ehcrea.com</a> ve <a href="https://ehcrea.com" target="_blank" rel="noopener">ehcrea.com</a>.</p>
@@ -586,23 +592,28 @@
     </div>
     <div class="ror-out" id="ror-out" aria-live="polite"></div>
   </dialog>
+  <button type="button" class="result-bar" data-go="hero">
+    <span><b id="bar-value" data-i18n-skip>—</b><small id="bar-sub" data-i18n-skip></small></span>
+    <span id="bar-chip" data-i18n-skip></span>
+    <span class="bar-go">Sonuçları gör</span>
+  </button>
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script src="../js/units.js?v=12"></script>
-  <script src="../js/i18n.js?v=12"></script>
-  <script src="../js/data.js?v=12"></script>
-  <script src="../js/physics.js?v=12"></script>
-  <script src="../js/presets.js?v=12"></script>
-  <script src="../js/steps.js?v=12"></script>
-  <script src="../js/drawing.js?v=12"></script>
-  <script src="../js/ror.js?v=12"></script>
-  <script src="../js/charts.js?v=12"></script>
-  <script src="../js/cursor.js?v=12"></script>
-  <script src="../js/player.js?v=12"></script>
-  <script src="../js/learn.js?v=12"></script>
-  <script src="../js/report.js?v=12"></script>
-  <script src="../js/app.js?v=12"></script>
-<script src="../js/suite.js?v=12" data-tool="vac"></script>
+  <script src="../js/units.js?v=16"></script>
+  <script src="../js/i18n.js?v=16"></script>
+  <script src="../js/data.js?v=16"></script>
+  <script src="../js/physics.js?v=16"></script>
+  <script src="../js/presets.js?v=16"></script>
+  <script src="../js/steps.js?v=16"></script>
+  <script src="../js/drawing.js?v=16"></script>
+  <script src="../js/ror.js?v=16"></script>
+  <script src="../js/charts.js?v=16"></script>
+  <script src="../js/cursor.js?v=16"></script>
+  <script src="../js/player.js?v=16"></script>
+  <script src="../js/learn.js?v=16"></script>
+  <script src="../js/report.js?v=16"></script>
+  <script src="../js/app.js?v=16"></script>
+<script src="../js/suite.js?v=16" data-tool="vac"></script>
 </body>
 </html>

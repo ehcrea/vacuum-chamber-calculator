@@ -279,5 +279,14 @@ try {
   if (notDict.length) console.log(notDict);
 } catch (e) { if (e.code !== 'MODULE_NOT_FOUND') throw e; console.log('skip i18n (not present)'); }
 
+// vacuum ranges follow ISO 3529-1:2019, and no pump is suggested below its ultimate pressure
+{
+  const D = require('../js/data.js'), Phys = require('../js/physics.js'), Pre = require('../js/presets.js');
+  const id = (p) => D.range(p).id;
+  truthy('ranges: ISO 3529-1 limits', id(200) === 'rough' && id(1) === 'fine' && id(1.7e-5) === 'high' && id(5e-7) === 'uhv' && id(5e-10) === 'xhv');
+  const low = Phys.analyze(Object.assign(Pre.clone(Pre.DEFAULTS), { target: 5e-10 })).suitable;
+  truthy('pumps: none suggested below its ultimate pressure', low.every((x) => D.hv(x).pu <= 5e-10) && !low.includes('ion'));
+}
+
 console.log(`\n${n - fails}/${n} passed`);
 process.exit(fails ? 1 : 0);

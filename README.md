@@ -35,7 +35,7 @@ A free, browser-based tool for designing a vacuum chamber and its pumping system
   - Metric/US units with Pa, mbar or Torr; a unit converter.
   - English, Deutsch, Nederlands, Türkçe and Español.
   - Light and dark theme.
-- **Sharing and output**: share link, print and PDF report.
+- **Sharing and output**: share link, print and PDF report. Your design is kept in the browser, with undo and start over.
 
 All calculations run locally in your browser. Nothing is uploaded.
 

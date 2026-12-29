@@ -568,7 +568,7 @@
     }
 
     // pump types whose working range covers the target (§4.2: lower limit 5–10× above the ultimate pressure)
-    const suitable = Data.HV_PUMPS.filter((h) => h.range && h.id !== 'custom' && s.target <= h.range[0] && s.target >= h.range[1]).map((h) => h.id);
+    const suitable = Data.HV_PUMPS.filter((h) => h.range && h.id !== 'custom' && s.target <= h.range[0] && s.target >= Math.max(h.range[1], h.pu)).map((h) => h.id);
     const suitableRough = Data.ROUGH_PUMPS.filter((h) => h.id !== 'custom' && s.target <= h.range[0] && s.target >= h.range[1]).map((h) => h.id);
 
     // working pressure with the process gas flowing (3.125)

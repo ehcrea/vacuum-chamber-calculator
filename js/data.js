@@ -176,12 +176,12 @@
     { id: 'angle', name: 'Angle valve (open)' },
   ];
 
-  // Pressure ranges (figure 5.1). Lower limits [Pa].
+  // Pressure ranges with the limits of ISO 3529-1:2019 (the book, figure 5.1, uses older ones). Lower limits [Pa].
   const RANGES = [
     { id: 'rough', name: 'Rough vacuum', lo: 1e2 },
     { id: 'fine', name: 'Fine vacuum', lo: 1e-1 },
-    { id: 'high', name: 'High vacuum', lo: 1e-4 },
-    { id: 'uhv', name: 'Ultra-high vacuum', lo: 1e-7 },
+    { id: 'high', name: 'High vacuum', lo: 1e-6 },
+    { id: 'uhv', name: 'Ultra-high vacuum', lo: 1e-9 },
     { id: 'xhv', name: 'Extreme-high vacuum', lo: 0 },
   ];
 
